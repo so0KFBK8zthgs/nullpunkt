@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xpHiemlpnE9K9FLa0nZ1ZoCq4glaNQREQGthSp96vyA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eENjp5KBa+fYiAcIIQ5VkUgk5X4VjEUxNXahNpe7/eg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -560,6 +560,29 @@ dialog::backdrop { background: var(--backdrop); }
 .selecting .fab { display: none; }
 @media (min-width: 900px) { .select-bar { bottom: var(--s4); } }
 .danger-link { align-self: flex-start; margin-top: var(--s4); color: var(--over-fg); }
+.inbox-card { position: relative; will-change: transform; }
+.inbox-card[data-dir="right"] { box-shadow: inset 6px 0 0 var(--moss); }
+.inbox-card[data-dir="left"] { box-shadow: inset -6px 0 0 var(--ink-soft); }
+.swipe-hint { margin: calc(-1 * var(--s1)) 0 0; text-align: center; }
+.learn, .bal-check, .recap { border: 1px solid var(--rule); border-radius: 12px; padding: var(--s3); background: var(--sheet); }
+.learn p, .bal-check p { margin: var(--s1) 0 0; }
+.learn-top { display: flex; justify-content: space-between; align-items: baseline; }
+.learn-bar { display: block; height: .5rem; margin-top: var(--s2); border-radius: 99px; background: var(--track); overflow: hidden; }
+.learn-bar i { display: block; height: 100%; background: var(--moss); border-radius: 99px; }
+.bal-check.ok { border-color: var(--moss); }
+.bal-check.ok b { color: var(--moss); }
+.bal-check.diff { border-color: var(--open-fg); background: var(--open-bg); }
+.bal-check .btn { margin-top: var(--s2); }
+.recap h3 { margin: 0 0 var(--s2); font-size: 1rem; }
+.recap dl { margin: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.recap dl > div { display: flex; justify-content: space-between; gap: var(--s3); font-size: .9375rem; }
+.recap dt { color: var(--ink-soft); }
+.recap dd { margin: 0; text-align: right; }
+.proposal { border: 2px solid var(--moss); border-radius: 14px; padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); background: var(--sheet); }
+.proposal h3 { margin: 0; font-size: 1.0625rem; }
+.proposal p { margin: 0; }
+.proposal ul { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 2px; }
+.warn-text { color: var(--over-fg); }
 .new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
 .new-item h3 { margin: 0; font-size: 1rem; }
 .add-item-btn { align-self: flex-start; }
@@ -661,6 +684,7 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.12', date: '2026-11-28', notes: ['Eine CSV-Datei lässt sich unter Android per „Teilen“ direkt an Nullpunkt schicken.', 'Der Monatsabschluss schlägt vor, wie die Balancen ausgeglichen werden, und übernimmt alles mit einem Tippen.', 'Im Posteingang nach rechts wischen übernimmt den Vorschlag, nach links heisst später.', 'Nach jedem Import zeigt der Lernfortschritt, wie viele Zahlungen schon einen Vorschlag haben.', 'Enthält die Bankdatei einen Kontostand, prüft Nullpunkt, ob die eigene Rechnung damit übereinstimmt.', 'Beim Monatsabschluss gibt es einen kurzen Rückblick auf den Monat.'] },
     { v: '1.0.11', date: '2026-11-28', notes: ['In „Buchungen“ lassen sich mit „Auswählen“ mehrere Buchungen markieren und gemeinsam löschen.', 'Der neueste Monat lässt sich ganz löschen und neu beginnen.'] },
     { v: '1.0.10', date: '2026-11-28', notes: ['Im Posteingang lässt sich mit „Neuer Posten“ direkt ein Posten anlegen, auf Wunsch in einer neuen Gruppe. Die Zahlung wird gleich zugeordnet.', 'Zahlungen lassen sich im Posteingang vor dem Zuordnen umbenennen.'] },
     { v: '1.0.9', date: '2026-11-28', notes: ['Umbuchungen zwischen eigenen Konten lassen sich markieren. Sie zählen im Budget über ihren Posten, aber nicht bei Erhalten und Ausgegeben.', 'Die App merkt sich Umbuchungen pro Händler und erkennt Texte wie „Einzahlung auf eigenes Konto“ beim Import.'] },
@@ -1446,6 +1470,48 @@ App.Budget = (() => {
     return { open, unassignedCount, remaining, ok: open.length === 0 && unassignedCount === 0 && remaining === 0 };
   }
 
+  /**
+   * Vorschlag für den Monatsabschluss, so dass jede Balance 0 ist:
+   * 1. Überzogene Posten werden aus Resten normaler Ausgabenposten gedeckt (pairs),
+   *    was dort nicht reicht, kommt aus „zu verplanen“ (fromPool).
+   * 2. Einnahmen: Geplant wird auf das tatsächlich Erhaltene gesetzt (income).
+   * 3. Geplante, aber noch nicht gemachte Sparschwein-Einzahlungen werden nachgeholt,
+   *    solange Geld übrig ist (deposits). Was nicht reicht, wird freigegeben.
+   * 4. remainingAfter: was danach noch übrig ist. Positiv geht es ins gewählte Sparschwein,
+   *    negativ heisst: In diesem Monat ging mehr raus als rein.
+   * plan: neues Geplant je Posten-ID.
+   */
+  function closeProposal(snap, mid) {
+    const typeOf = new Map(groupsOf(snap, mid).map((g) => [g.id, g.type]));
+    const actuals = actualsByItem(snap, mid);
+    const items = itemsOfMonth(snap, mid);
+    const changes = items.map((i) => ({ item: i, type: typeOf.get(i.groupId), to: actuals.get(i.id) || 0 }))
+      .filter((c) => c.to !== c.item.plannedMinor).map((c) => ({ ...c, delta: c.to - c.item.plannedMinor }));
+    const income = changes.filter((c) => c.type === 'income');
+    const takers = changes.filter((c) => c.type !== 'income' && c.delta > 0).sort((a, b) => b.delta - a.delta);
+    const givers = changes.filter((c) => c.type === 'expense' && c.delta < 0).map((c) => ({ ...c, left: -c.delta })).sort((a, b) => b.left - a.left);
+    const pairs = [], fromPool = [];
+    takers.forEach((t) => {
+      let need = t.delta;
+      for (const g of givers) {
+        if (!need) break;
+        const take = Math.min(need, g.left);
+        if (take > 0) { pairs.push({ from: g.item, to: t.item, amount: take }); g.left -= take; need -= take; }
+      }
+      if (need > 0) fromPool.push({ to: t.item, amount: need });
+    });
+    const plan = new Map(changes.map((c) => [c.item.id, c.to]));
+    const plannedSum = (inc) => sum(items.filter((i) => (typeOf.get(i.groupId) === 'income') === inc), (i) => (plan.has(i.id) ? plan.get(i.id) : i.plannedMinor));
+    let rest = plannedSum(true) - plannedSum(false);
+    const deposits = [], freed = givers.filter((g) => g.left > 0).map((g) => ({ item: g.item, amount: g.left }));
+    changes.filter((c) => c.type === 'savings' && c.delta < 0).sort((a, b) => a.item.sort - b.item.sort).forEach((c) => {
+      const amt = Math.max(0, Math.min(-c.delta, rest));
+      if (amt > 0) { deposits.push({ item: c.item, amount: amt }); plan.set(c.item.id, c.to + amt); rest -= amt; }
+      if (-c.delta > amt) freed.push({ item: c.item, amount: -c.delta - amt });
+    });
+    return { changes, pairs, freed, fromPool, income, deposits, plan, remainingAfter: rest };
+  }
+
   /** Darf der Monat ym begonnen werden? Der letzte frühere Monat muss abgeschlossen sein. */
   function startCheck(snap, ym) {
     if (monthOf(snap, ym)) return { ok: true, prev: null };
@@ -1466,7 +1532,7 @@ App.Budget = (() => {
     return rows;
   }
 
-  return { monthId, monthOf, groupsOf, itemsOfGroup, itemsOfMonth, txOfMonth, actualsByItem, withdrawalsByItem, fundOpening, itemFigures, piggy, summary, fitsType, savingsGroup, closeCheck, startCheck, unassigned, sourceMonth, newMonth, copyMonth, freshMonth, pickerGroups, resolveSplits, trend };
+  return { monthId, monthOf, groupsOf, itemsOfGroup, itemsOfMonth, txOfMonth, actualsByItem, withdrawalsByItem, fundOpening, itemFigures, piggy, summary, fitsType, savingsGroup, closeCheck, startCheck, unassigned, sourceMonth, newMonth, copyMonth, freshMonth, pickerGroups, resolveSplits, trend, closeProposal };
 })();
 
 /* ==========================================================================
@@ -1710,6 +1776,34 @@ App.Importer = (() => {
   /* Texte, die auf eine Umbuchung zwischen eigenen Konten hindeuten */
   const OWN = /eigene[snm]? konto|kontoübertrag|kontouebertrag|übertrag (?:auf|von|an)|umbuchung|own account|eigenüberweisung/i;
 
+  /**
+   * Kontostand aus der Bankdatei, falls sie einen enthält. Zuerst im Vorspann
+   * („Kontostand vom 28.11.2026:“ mit Betrag daneben), sonst aus einer Saldo-Spalte
+   * bei der jüngsten Zahlung. Liefert { date, amountMinor } oder null.
+   */
+  function balanceInfo(rows, headerIdx, m, items) {
+    const lastDate = items.reduce((d, x) => (x.date > d ? x.date : d), '');
+    for (const r of rows.slice(0, Math.max(0, headerIdx))) {
+      const label = r[0] || '';
+      if (!/kontostand|saldo|balance/i.test(label)) continue;
+      const amt = r.slice(1).map(parseAmount).find((v) => v !== null);
+      if (amt === undefined) continue;
+      const dm = label.match(/\d{1,2}\.\d{1,2}\.\d{2,4}/);
+      const date = (dm && parseDate(dm[0])) || lastDate;
+      if (date) return { date, amountMinor: amt };
+    }
+    const H = headerLabels(rows, headerIdx).map((x) => x.toLowerCase());
+    const col = H.findIndex((x) => /saldo|kontostand|balance/.test(x));
+    if (col < 0 || [m.amount, m.debit, m.credit].includes(col)) return null;
+    const data = rows.slice(headerIdx + 1).map((r) => ({ date: parseDate(r[m.date]), bal: parseAmount(r[col]) })).filter((x) => x.date && x.bal !== null);
+    if (!data.length) return null;
+    const max = data.reduce((d, x) => (x.date > d ? x.date : d), '');
+    /* Bei absteigend sortierten Dateien steht die neueste Zeile oben, sonst unten. */
+    const desc = data[0].date >= data[data.length - 1].date;
+    const at = desc ? data.find((x) => x.date === max) : [...data].reverse().find((x) => x.date === max);
+    return { date: max, amountMinor: at.bal };
+  }
+
   /* Vorgemerkte Zahlungen (Reservationen) bucht die Bank später mit anderem Datum oder Text. */
   const PENDING = /^(?:reservation|reservierung|vormerkung|vorgemerkt|pending|ausstehend|in bearbeitung)$/i;
 
@@ -1786,7 +1880,7 @@ App.Importer = (() => {
     return lines.join('\r\n');
   }
 
-  return { decode, detectDelimiter, parseCsv, parseDate, parseAmount, detectHeader, headerLabels, guess, apply, tidy, prettyCase, signature, merchantKey, sanitize, sampleCsv };
+  return { decode, detectDelimiter, parseCsv, parseDate, parseAmount, detectHeader, headerLabels, guess, apply, tidy, prettyCase, balanceInfo, signature, merchantKey, sanitize, sampleCsv };
 })();
 
 /* ==========================================================================
@@ -2282,6 +2376,27 @@ App.State = (() => {
     ]);
   }
 
+  /**
+   * Übernimmt den Abschluss-Vorschlag in einem Schritt: Geplant = Ist für jeden Posten,
+   * ein positiver Rest geht als Einzahlung ins gewählte Sparschwein.
+   */
+  function applyCloseProposal(month, piggyId) {
+    const prop = Budget.closeProposal(s.snap, month.id);
+    const planned = new Map(prop.plan);
+    const rest = prop.remainingAfter;
+    const piggy = rest > 0 && piggyId ? s.snap.items.find((i) => i.id === piggyId && i.monthId === month.id) : null;
+    if (piggy) planned.set(piggy.id, (planned.has(piggy.id) ? planned.get(piggy.id) : piggy.plannedMinor) + rest);
+    const ops = [];
+    planned.forEach((v, id) => ops.push({ store: 'items', put: { ...s.snap.items.find((i) => i.id === id), plannedMinor: v } }));
+    const last = new Date(Number(month.ym.slice(0, 4)), Number(month.ym.slice(5, 7)), 0).getDate();
+    const date = Utils.today().slice(0, 7) === month.ym ? Utils.today() : `${month.ym}-${String(last).padStart(2, '0')}`;
+    const now = new Date().toISOString();
+    const deposit = (item, amount, merchant) => ops.push({ store: 'transactions', put: { id: uid(), accountId: month.accountId, monthId: month.id, date, type: 'expense', merchant, note: '', amountMinor: amount, splits: [{ itemId: item.id, amountMinor: amount }], createdAt: now, updatedAt: now } });
+    prop.deposits.forEach((d) => deposit(d.item, d.amount, 'Geplante Einzahlung'));
+    if (piggy) deposit(piggy, rest, 'Rest des Monats');
+    return commit(ops);
+  }
+
   /* ---- Wiederkehrende Buchungen ---- */
   const recurringOf = (accountId) => (s.settings.recurring || []).filter((r) => r.accountId === accountId);
   function clampDay(ym, day) {
@@ -2413,16 +2528,71 @@ App.State = (() => {
       await commit(monthOps(buildMonth(ym, 'copy')));
     }
     let added = 0, waiting = 0;
+    const addedIds = [];
     for (const r of todo) {
       const ym = ymOf(r.date);
       if (blocked.has(ym)) { waiting++; continue; }
       const month = Budget.monthOf(s.snap, ym);
-      ops.push({ store: 'transactions', put: { id: uid(), accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transfer ? { transfer: true } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
+      const id = uid();
+      addedIds.push(id);
+      ops.push({ store: 'transactions', put: { id, accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transfer ? { transfer: true } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
       added++;
     }
     ops.push(Repo.settingsOp({ ...s.settings, lastImportAt: { ...(s.settings.lastImportAt || {}), [acc]: now } }));
     await commit(ops);
-    return { added, dup: plan.dup, linked, merged, skipped, waiting, tooOld: plan.tooOld, waitingMonths: [...blocked] };
+    return { added, addedIds, dup: plan.dup, linked, merged, skipped, waiting, tooOld: plan.tooOld, waitingMonths: [...blocked] };
+  }
+
+  /**
+   * Lernfortschritt: Wie viele neu importierte Zahlungen haben schon einen Vorschlag?
+   * Die letzten zwölf Importe pro Konto bleiben gespeichert. Liefert den aktuellen
+   * und den vorherigen Stand.
+   */
+  async function recordLearn(ids) {
+    const acc = s.snap.account.id;
+    const txs = ids.map((id) => s.snap.transactions.find((t) => t.id === id)).filter(Boolean);
+    const entry = { at: new Date().toISOString(), n: txs.length, auto: txs.filter((t) => suggestFor(t)).length };
+    const all = { ...(s.settings.learnStats || {}) };
+    const list = all[acc] || [];
+    const prev = list[list.length - 1] || null;
+    if (entry.n > 0) {
+      all[acc] = [...list, entry].slice(-12);
+      await patchSettings({ learnStats: all });
+    }
+    return { ...entry, prev };
+  }
+
+  /* ---- Kontostand-Abgleich ----
+     Nullpunkt kennt nur Buchungen, nicht den Anfangsstand des Kontos. Beim ersten
+     Kontostand aus einer Bankdatei wird der Anfangsstand so gesetzt, dass beide
+     übereinstimmen. Danach zeigt jeder Import, ob die Rechnung noch aufgeht. */
+  const flowUntil = (date) => Utils.sum(s.snap.transactions.filter((t) => t.date <= date), (t) => (t.type === 'income' ? t.amountMinor : -t.amountMinor));
+
+  /** status: set (Anfangsstand neu gesetzt), ok (stimmt) oder diff (Abweichung) */
+  async function checkBalance(info, recalibrate) {
+    const acc = s.snap.account.id;
+    const all = { ...(s.settings.balances || {}) };
+    const cur = all[acc];
+    const flow = flowUntil(info.date);
+    const last = { date: info.date, bankMinor: info.amountMinor };
+    let res;
+    if (!cur || recalibrate) {
+      all[acc] = { openingMinor: info.amountMinor - flow, last: { ...last, diffMinor: 0 } };
+      res = { status: 'set', bank: info.amountMinor, app: info.amountMinor, diff: 0, date: info.date };
+    } else {
+      const app = cur.openingMinor + flow;
+      const diff = info.amountMinor - app;
+      all[acc] = { ...cur, last: { ...last, diffMinor: diff } };
+      res = { status: diff === 0 ? 'ok' : 'diff', bank: info.amountMinor, app, diff, date: info.date };
+    }
+    await patchSettings({ balances: all });
+    return res;
+  }
+
+  function forgetBalance() {
+    const all = { ...(s.settings.balances || {}) };
+    delete all[s.snap.account.id];
+    return patchSettings({ balances: all });
   }
 
 
@@ -2430,8 +2600,8 @@ App.State = (() => {
     s, subscribe, notify, refresh, clear, patchSettings, createAccount, renameAccount, switchAccount, deleteAccount,
     createMonth, saveMonthNote, setPlanned, reorder, moveItemTo, addGroup, addPiggy, updateGroup, addItem, updateItem, moveItem, moveGroup,
     txUsing, deleteItem, deleteGroup, saveTransaction, deleteTransaction, deleteTransactions, latestMonth, deleteMonth,
-    suggestFor, forgetRules, forgetNames, assign, addItemAndAssign, assignMany, moveBudget, restToPiggy,
-    recurringOf, dueRecurring, confirmRecurring, deleteRecurring, saveImportProfile, planImport, importRows, findDuplicates,
+    suggestFor, forgetRules, forgetNames, assign, addItemAndAssign, applyCloseProposal, assignMany, moveBudget, restToPiggy,
+    recurringOf, dueRecurring, confirmRecurring, deleteRecurring, saveImportProfile, planImport, importRows, findDuplicates, recordLearn, checkBalance, forgetBalance,
   };
 })();
 
@@ -2490,6 +2660,10 @@ App.Backup = (() => {
       .map((r) => ({ id: r.id, accountId: r.accountId, day: r.day, type: r.type, merchant: r.merchant, amountMinor: r.amountMinor, lineId: r.lineId, startYm: isStr(r.startYm) ? r.startYm : '', ...(r.transfer === true ? { transfer: true } : {}) })) : [];
     out.importProfiles = isObj(sv.importProfiles) ? Object.fromEntries(Object.entries(sv.importProfiles).filter(([, m]) => isObj(m)
       && ['date', 'text', 'text2', 'textIn', 'amount', 'debit', 'credit', 'header'].every((k) => m[k] === undefined || Number.isInteger(m[k])))) : {};
+    out.learnStats = isObj(sv.learnStats) ? Object.fromEntries(Object.entries(sv.learnStats).filter(([k, v]) => accounts.has(k) && Array.isArray(v))
+      .map(([k, v]) => [k, v.filter((e) => isObj(e) && isStr(e.at) && Number.isInteger(e.n) && Number.isInteger(e.auto)).map((e) => ({ at: e.at, n: e.n, auto: e.auto })).slice(-12)])) : {};
+    out.balances = isObj(sv.balances) ? Object.fromEntries(Object.entries(sv.balances).filter(([k, v]) => accounts.has(k) && isObj(v) && Number.isSafeInteger(v.openingMinor))
+      .map(([k, v]) => [k, { openingMinor: v.openingMinor, ...(isObj(v.last) && isStr(v.last.date) && Number.isSafeInteger(v.last.bankMinor) && Number.isSafeInteger(v.last.diffMinor) ? { last: { date: v.last.date, bankMinor: v.last.bankMinor, diffMinor: v.last.diffMinor } } : {}) }])) : {};
     out.lastImportAt = isObj(sv.lastImportAt) ? Object.fromEntries(Object.entries(sv.lastImportAt).filter(([k, v]) => accounts.has(k) && isStr(v))) : {};
     out.celebrated = isObj(sv.celebrated) ? Object.fromEntries(Object.entries(sv.celebrated).filter(([, v]) => Number.isInteger(v))) : {};
     const rm = isObj(sv.reminder) ? sv.reminder : {};
@@ -4282,6 +4456,7 @@ App.Views = (() => {
   function importSettings() {
     const n = Object.keys((S.settings.rules || {})[S.snap.account.id] || {}).length;
     const nn = Object.keys((S.settings.names || {})[S.snap.account.id] || {}).length;
+    const bal = (S.settings.balances || {})[S.snap.account.id];
     const last = (S.settings.lastImportAt || {})[S.snap.account.id];
     return h('section', { class: 'section' }, h('h2', {}, 'Bank-Import'),
       h('p', { class: 'lead' }, 'Lade die CSV-Datei aus deinem E-Banking. Nullpunkt merkt sich die Spalten deiner Bank und lernt, welcher Händler zu welchem Posten gehört.'),
@@ -4304,7 +4479,20 @@ App.Views = (() => {
             const ok = await confirm({ title: 'Eigene Namen vergessen?', danger: true, action: 'Vergessen', text: 'Bereits erfasste Buchungen behalten ihren Namen. Neue Importe heissen wieder wie bei der Bank.' });
             if (ok) guard(State.forgetNames());
           },
-        }, 'Vergessen')));
+        }, 'Vergessen')),
+      h('div', { class: 'set-row' },
+        h('div', {}, h('div', {}, 'Kontostand-Abgleich'), h('div', { class: 'small soft' }, !bal
+          ? 'Startet beim ersten Import einer Bankdatei mit Kontostand.'
+          : bal.last && bal.last.diffMinor !== 0
+            ? `Zuletzt ${lab(Math.abs(bal.last.diffMinor))} Abweichung (${Utils.dateLabel(bal.last.date)})`
+            : `Stimmt${bal.last ? ` (${Utils.dateLabel(bal.last.date)})` : ''}`)),
+        bal && h('button', {
+          type: 'button', class: 'btn btn-quiet',
+          onclick: async () => {
+            const ok = await confirm({ title: 'Abgleich neu starten?', action: 'Neu starten', text: 'Beim nächsten Import mit Kontostand übernimmt Nullpunkt den Stand der Bank wieder als Ausgangspunkt.' });
+            if (ok) guard(State.forgetBalance());
+          },
+        }, 'Neu starten')));
   }
 
   function recurringSettings() {
@@ -4467,8 +4655,80 @@ App.Views = (() => {
   }
 
   /* ---- Abschluss-Assistent ---- */
+  /**
+   * Kleine Rückblick-Karte zum abgeschlossenen Monat: grösster Posten,
+   * Vergleich mit dem Vormonat und das Sparschwein mit dem meisten Fortschritt.
+   */
+  function monthRecap(month) {
+    const sum = Budget.summary(S.snap, month.id);
+    const actuals = Budget.actualsByItem(S.snap, month.id);
+    const groups = Budget.groupsOf(S.snap, month.id);
+    const expenseIds = new Set(groups.filter((g) => g.type === 'expense').map((g) => g.id));
+    const items = Budget.itemsOfMonth(S.snap, month.id);
+    const top = items.filter((i) => expenseIds.has(i.groupId)).map((i) => ({ i, v: actuals.get(i.id) || 0 })).sort((a, b) => b.v - a.v)[0];
+    const prev = [...S.snap.months].filter((m) => m.ym < month.ym).sort((a, b) => b.ym.localeCompare(a.ym))[0];
+    const prevSum = prev ? Budget.summary(S.snap, prev.id) : null;
+    const pigs = items.filter((i) => i.kind === 'fund').map((i) => ({ i, pg: Budget.piggy(S.snap, i, actuals), put: actuals.get(i.id) || 0 }))
+      .filter((x) => x.put > 0).sort((a, b) => b.put - a.put);
+    const lines = [];
+    if (top && top.v > 0) lines.push(['Grösster Posten', `${top.i.name}, ${fmt(top.v)}`]);
+    if (prevSum && prevSum.expenseActual > 0) {
+      const d = Math.round(((sum.expenseActual - prevSum.expenseActual) * 100) / prevSum.expenseActual);
+      lines.push(['Ausgegeben', d === 0 ? `gleich viel wie im ${Utils.monthName(prev.ym)}` : `${Math.abs(d)} % ${d < 0 ? 'weniger' : 'mehr'} als im ${Utils.monthName(prev.ym)}`]);
+    }
+    if (pigs.length) {
+      const p = pigs[0];
+      lines.push(['Sparschwein', p.pg.goal > 0 ? `${p.i.name}: +${fmt(p.put)}, jetzt ${p.pg.pct} % vom Ziel` : `${p.i.name}: +${fmt(p.put)}`]);
+    }
+    const txs = Budget.txOfMonth(S.snap, month.id);
+    lines.push(['Zahlungen', `${txs.length}${txs.some((t) => t.importKey) ? `, davon ${txs.filter((t) => t.importKey).length} importiert` : ''}`]);
+    return h('div', { class: 'recap' },
+      h('h3', {}, `Dein ${Utils.monthName(month.ym)} in Kürze`),
+      h('dl', {}, lines.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
+  }
+
+  /**
+   * Karte „Vorschlag zum Ausgleichen“ im Abschluss-Assistenten. Zeigt in Worten,
+   * was sich ändert, und übernimmt alles mit einem Tippen.
+   */
+  function proposalCard(month, ui) {
+    const prop = Budget.closeProposal(S.snap, month.id);
+    const funds = Budget.itemsOfMonth(S.snap, month.id).filter((i) => groupTypeOf(i) === 'savings');
+    if (!prop.changes.length && prop.remainingAfter <= 0) return null;
+    if (!ui.piggy || !funds.some((f) => f.id === ui.piggy)) {
+      const actuals = Budget.actualsByItem(S.snap, month.id);
+      const open = funds.map((f) => ({ f, pg: Budget.piggy(S.snap, f, actuals) })).filter((x) => x.pg.goal > 0 && x.pg.status !== 'reached')
+        .sort((a, b) => (a.pg.goalDate || '9999').localeCompare(b.pg.goalDate || '9999'));
+      ui.piggy = (open[0] && open[0].f.id) || (funds[0] && funds[0].id) || '';
+    }
+    const lines = [
+      ...prop.pairs.map((x) => `${fmt(x.amount)} von ${x.from.name} zu ${x.to.name}`),
+      ...prop.fromPool.map((x) => `${fmt(x.amount)} zu ${x.to.name} aus „zu verplanen“`),
+      ...prop.deposits.map((x) => `Einzahlung in ${x.item.name} nachholen: ${fmt(x.amount)}`),
+      ...prop.freed.map((x) => `Rest von ${x.item.name} (${fmt(x.amount)}) wird frei`),
+      ...prop.income.map((x) => `${x.item.name}: geplant ${fmt(x.item.plannedMinor)} → erhalten ${fmt(x.to)}`),
+    ];
+    const max = 8;
+    const rest = prop.remainingAfter;
+    const sel = funds.length > 0 && rest > 0 && h('select', { class: 'input', 'aria-label': 'Sparschwein für den Rest', value: ui.piggy,
+      onchange: (e) => { ui.piggy = e.target.value; } },
+    funds.map((f) => h('option', { value: f.id }, f.name)), h('option', { value: '' }, 'In keines, Rest bleibt offen'));
+    return h('section', { class: 'proposal' },
+      h('h3', {}, 'Vorschlag zum Ausgleichen'),
+      h('p', { class: 'small soft' }, 'Jeder Posten bekommt als Geplant, was tatsächlich gebucht ist. So steht jede Balance auf 0.'),
+      lines.length > 0 && h('ul', { class: 'small' }, lines.slice(0, max).map((l) => h('li', {}, l)), lines.length > max && h('li', {}, `und ${lines.length - max} weitere Änderungen`)),
+      rest > 0 && h('div', { class: 'field' }, h('span', { class: 'label' }, `Danach übrig: ${fmt(rest)}. Lege den Rest in:`), sel || h('p', { class: 'small' }, 'Lege ein Sparschwein an, um den Rest dort hinzulegen.')),
+      rest === 0 && h('p', { class: 'small' }, 'Danach geht die Rechnung genau auf.'),
+      rest < 0 && h('p', { class: 'small warn-text' }, `Danach fehlen ${fmt(-rest)}: Diesen Monat ging mehr raus als rein. Bezahle diesen Teil aus einem Sparschwein (Buchung öffnen, Art „Entnahme“).`),
+      h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: async () => {
+        await guard(State.applyCloseProposal(month, rest > 0 ? ui.piggy : null));
+        Fun.vibrate([12, 30, 12]);
+      } }, 'Vorschlag übernehmen'));
+  }
+
   function closeAssistant(monthId) {
     let celebrated = false;
+    const propUi = { piggy: '' };
     liveSheet('Monat abschliessen', (close) => {
       const month = S.snap.months.find((m) => m.id === monthId);
       if (!month) { close(); return null; }
@@ -4489,6 +4749,7 @@ App.Views = (() => {
             row('Ausgegeben', fmt(sum.expenseActual)),
             row('In Sparschweine', fmt(sum.savingsActual)),
             (sum.transferIn || sum.transferOut) > 0 && row('Umgebucht', `+${fmt(sum.transferIn)} / −${fmt(sum.transferOut)}`)),
+          monthRecap(month),
           motivationCard(),
           nextExists
             ? h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: () => { S.ym = nextYm; close(); location.hash = '#/budget'; State.notify(); } }, `Zu ${nextName}`)
@@ -4506,6 +4767,7 @@ App.Views = (() => {
       const piggies = Budget.itemsOfMonth(S.snap, month.id).filter((i) => groupTypeOf(i) === 'savings');
 
       return h('div', { class: 'form' },
+        s1 && proposalCard(month, propUi),
         h('div', { class: 'progress-dots', 'aria-label': `${done} von 3 erledigt` }, [s1, s2, s3].map((ok) => h('i', { class: ok ? 'on' : '' })), h('span', { class: 'small soft' }, `${done} von 3 erledigt`)),
         step(s1, 1, 'Jede Zahlung hat einen Posten',
           h('button', { type: 'button', class: 'btn', onclick: () => inboxSheet() }, icon('inbox'), `Posteingang öffnen (${chk.unassignedCount})`)),
@@ -4570,10 +4832,14 @@ App.Views = (() => {
         h('div', { class: 'inbox-top' },
           h('span', { class: 'inbox-count' }, h('b', { class: 'num' }, String(all.length)), all.length === 1 ? ' Zahlung ohne Posten' : ' Zahlungen ohne Posten'),
           withSug.length > 1 && h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => guard(State.assignMany(withSug)).then(() => { Fun.vibrate([12, 30, 12]); toast(`${withSug.length} Vorschläge übernommen`); }) }, `Alle ${withSug.length} Vorschläge übernehmen`)),
-        h('article', { class: `inbox-card${enter ? ' enter' : ''}` },
+        swipeable(h('article', { class: `inbox-card${enter ? ' enter' : ''}` },
           h('div', { class: 'inbox-meta small soft' }, Utils.dayLabel(tx.date), tx.importKey ? ', aus dem Bank-Import' : '', tx.transfer ? ', Umbuchung' : ''),
           h('div', { class: `inbox-amount num${tx.type === 'income' ? ' plus' : ''}` }, `${tx.type === 'income' ? '+' : '−'}${fmt(tx.amountMinor)}`),
-          renameBlock(tx, ui)),
+          renameBlock(tx, ui)), ui.renaming === tx.id ? null : {
+          onRight: sug ? () => pick(sug.lineId, sug.type) : null,
+          onLeft: () => { skipped.add(tx.id); ui.draft = null; State.notify(); },
+        }),
+        ui.renaming !== tx.id && coarse() && h('p', { class: 'small soft swipe-hint' }, sug ? 'Nach rechts wischen übernimmt den Vorschlag, nach links heisst später.' : 'Nach links wischen heisst später.'),
         sug && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Vorschlag'),
           h('div', { class: 'chips' }, chip(sug.lineId, sug.type === 'withdrawal' ? `Aus Sparschwein ${sug.name}` : sug.name, sug.type, ' chip-sug'))),
         groups.map((g) => h('div', { class: 'field' }, h('span', { class: 'label' }, g.name),
@@ -4592,6 +4858,54 @@ App.Views = (() => {
    * ob der Betrag der Zahlung gleich als geplant gilt. Danach ist die Zahlung zugeordnet,
    * und die App merkt sich den Händler für künftige Importe.
    */
+  const coarse = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+
+  /**
+   * Wischen auf einer Karte: nach rechts onRight, nach links onLeft.
+   * Nur waagrechte Bewegungen zählen, senkrechtes Scrollen bleibt frei.
+   * Ohne Handler (null) springt die Karte zurück. Tippen auf Knöpfe bleibt möglich.
+   */
+  function swipeable(card, handlers) {
+    if (!handlers) return card;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let x0 = null, y0 = 0, dx = 0, id = null, horizontal = false;
+    card.style.touchAction = 'pan-y';
+    const snap = () => {
+      card.style.transition = 'transform .2s ease';
+      card.style.transform = '';
+      delete card.dataset.dir;
+      setTimeout(() => { card.style.transition = ''; }, 220);
+    };
+    card.addEventListener('pointerdown', (e) => {
+      if (e.button || e.target.closest('button, input, select, textarea, a')) return;
+      x0 = e.clientX; y0 = e.clientY; id = e.pointerId; dx = 0; horizontal = false;
+    });
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id || x0 === null) return;
+      const mx = e.clientX - x0, my = e.clientY - y0;
+      if (!horizontal) {
+        if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.3) { horizontal = true; try { card.setPointerCapture(id); } catch (err) { /* egal */ } }
+        else if (Math.abs(my) > 10) { x0 = null; return; } else return;
+      }
+      dx = mx;
+      card.style.transform = `translateX(${dx}px)${calm ? '' : ` rotate(${dx / 45}deg)`}`;
+      card.dataset.dir = dx > 0 ? (handlers.onRight ? 'right' : 'none') : 'left';
+    });
+    const end = (e) => {
+      if (e.pointerId !== id || x0 === null) return;
+      x0 = null;
+      const w = card.offsetWidth || 300;
+      const go = dx > 0 ? handlers.onRight : handlers.onLeft;
+      if (!horizontal || Math.abs(dx) < w * 0.33 || !go) { snap(); return; }
+      card.style.transition = 'transform .18s ease-in';
+      card.style.transform = `translateX(${dx > 0 ? w * 1.4 : -w * 1.4}px)`;
+      setTimeout(go, 170);
+    };
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', (e) => { if (e.pointerId === id) { x0 = null; snap(); } });
+    return card;
+  }
+
   /**
    * Empfänger im Posteingang umbenennen, bevor die Zahlung zugeordnet wird.
    * Bei importierten Zahlungen gilt der neue Name auch für künftige Importe.
@@ -4685,7 +4999,7 @@ App.Views = (() => {
   }
 
   /* ---- Bank-Import ---- */
-  function importSheet() {
+  function importSheet(preload) {
     const st = { phase: 'pick', name: '', rows: [], delim: ';', header: 0, map: null, known: false, plan: null, keep: new Set(), pending: 0, result: null };
     sheet('Bankdaten importieren', (close) => {
       const host = h('div', {});
@@ -4771,6 +5085,7 @@ App.Views = (() => {
               try {
                 await State.saveImportProfile(await App.Crypto.sha256Hex(Importer.signature(labels)), { ...st.map, header: st.header });
                 st.pending = res.pending || 0;
+                st.balInfo = Importer.balanceInfo(st.rows, st.header, st.map, res.items);
                 st.plan = await State.planImport(res.items);
                 if (st.plan.suspects.length) {
                   /* Steht eine Zeile mehrfach in der Datei, ist das meist echt (zweimal Kaffee). */
@@ -4778,6 +5093,7 @@ App.Views = (() => {
                   st.phase = 'review';
                 } else {
                   st.result = await State.importRows(st.plan);
+                  await afterImport();
                   st.phase = 'done';
                   Fun.vibrate([15, 30, 15]);
                 }
@@ -4823,6 +5139,7 @@ App.Views = (() => {
               e.target.disabled = true;
               try {
                 st.result = await State.importRows(st.plan, st.keep);
+                await afterImport();
                 st.phase = 'done';
                 Fun.vibrate([15, 30, 15]);
               } catch (ex) {
@@ -4834,6 +5151,43 @@ App.Views = (() => {
             },
           }, `Import abschliessen (${others + kept} neu)`),
           h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { st.phase = 'map'; draw(); } }, 'Zurück'));
+      }
+
+      /** Nach dem Import: Lernfortschritt festhalten und Kontostand prüfen */
+      async function afterImport() {
+        st.learn = await State.recordLearn(st.result.addedIds || []);
+        st.bal = st.balInfo ? await State.checkBalance(st.balInfo) : null;
+      }
+
+      function learnBlock() {
+        const l = st.learn;
+        if (!l || !l.n) return null;
+        const pct = Math.round((l.auto * 100) / l.n);
+        const prevPct = l.prev && l.prev.n ? Math.round((l.prev.auto * 100) / l.prev.n) : null;
+        return h('div', { class: 'learn' },
+          h('div', { class: 'learn-top' }, h('b', {}, 'Lernfortschritt'), h('span', { class: 'num' }, `${pct} %`)),
+          h('span', { class: 'learn-bar' }, h('i', { style: `width:${pct}%` })),
+          h('p', { class: 'small' }, `${l.auto} von ${l.n} neuen Zahlungen haben schon einen Vorschlag.${prevPct !== null ? ` Beim letzten Import waren es ${prevPct} %.` : ' Jede Zuordnung bringt der App etwas bei.'}`));
+      }
+
+      function balanceBlock() {
+        const b = st.bal;
+        if (!b) return null;
+        const when = Utils.dateLabel(b.date);
+        if (b.status === 'set') {
+          return h('div', { class: 'bal-check' }, h('b', {}, 'Kontostand übernommen'),
+            h('p', { class: 'small' }, `Laut Bank ${lab(b.bank)} am ${when}. Ab jetzt prüft Nullpunkt bei jedem Import, ob die eigene Rechnung damit übereinstimmt.`));
+        }
+        if (b.status === 'ok') {
+          return h('div', { class: 'bal-check ok' }, h('b', {}, icon('check'), ' Kontostand stimmt'),
+            h('p', { class: 'small' }, `Nullpunkt und Bank zeigen beide ${lab(b.bank)} am ${when}.`));
+        }
+        return h('div', { class: 'bal-check diff' }, h('b', {}, `Kontostand weicht um ${lab(Math.abs(b.diff))} ab`),
+          h('p', { class: 'small' }, `Bank ${lab(b.bank)}, Nullpunkt ${lab(b.app)} am ${when}. Mögliche Gründe: eine gelöschte oder doppelte Buchung, eine Zahlung von Hand, die die Bank anders gebucht hat, oder Buchungen vor dem ersten Monat.`),
+          h('button', { type: 'button', class: 'btn btn-quiet btn-small', onclick: async () => {
+            st.bal = await guard(State.checkBalance(st.balInfo, true));
+            draw();
+          } }, 'Bankstand als richtig übernehmen'));
       }
 
       function doneView() {
@@ -4851,6 +5205,8 @@ App.Views = (() => {
             line(r.waiting, `warten, bis der Vormonat abgeschlossen ist (${months})`),
             line(r.tooOld, 'liegen vor dem ersten Monat dieses Kontos'),
             line(st.pending, st.pending === 1 ? 'ist bei der Bank erst vorgemerkt und kommt mit dem nächsten Import' : 'sind bei der Bank erst vorgemerkt und kommen mit dem nächsten Import')),
+          learnBlock(),
+          balanceBlock(),
           r.added > 0
             ? h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: () => { close(); inboxSheet(); } }, 'Jetzt zuordnen')
             : h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: close }, 'Fertig'));
@@ -4860,6 +5216,8 @@ App.Views = (() => {
         host.replaceChildren(st.phase === 'pick' ? pickView() : st.phase === 'map' ? mapView() : st.phase === 'review' ? reviewView() : doneView());
       }
       draw();
+      /* Per „Teilen“ übergebene Datei gleich einlesen */
+      if (preload) setTimeout(() => load(Importer.decode(preload.buf), preload.name), 0);
       return host;
     });
   }
@@ -5023,6 +5381,28 @@ App.Views = (() => {
     await App.Maintenance.run();
     await State.refresh();
     await announceVersion();
+    const shared = await takeShared();
+    if (shared && S.snap) importSheet(shared);
+  }
+
+  /**
+   * Datei, die per Android-„Teilen“ an Nullpunkt ging. Der Service Worker legt sie
+   * kurz im Cache ab, weil die App zuerst entsperrt werden muss. Sie wird hier
+   * sofort entfernt und nur verwendet, wenn sie höchstens eine Stunde alt ist.
+   */
+  async function takeShared() {
+    if (!window.caches) return null;
+    try {
+      if (!(await caches.has('np-share'))) return null;
+      const cache = await caches.open('np-share');
+      const res = await cache.match('./shared-file');
+      if (!res) return null;
+      const buf = await res.arrayBuffer();
+      const at = Number(res.headers.get('X-Shared-At')) || 0;
+      const name = decodeURIComponent(res.headers.get('X-File-Name') || 'bankdaten.csv');
+      await caches.delete('np-share');
+      return Date.now() - at < 3600000 ? { buf, name } : null;
+    } catch (e) { return null; }
   }
 
   /*
