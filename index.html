@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eENjp5KBa+fYiAcIIQ5VkUgk5X4VjEUxNXahNpe7/eg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ewKqpGqlnrziAsjKxLoVUpZU/6wdaL5hQ04k2OSxbNs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -583,6 +583,9 @@ dialog::backdrop { background: var(--backdrop); }
 .proposal p { margin: 0; }
 .proposal ul { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 2px; }
 .warn-text { color: var(--over-fg); }
+.welcome-sync { border-top: 1px solid var(--rule); padding-top: var(--s4); display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; }
+.welcome-sync h2 { margin: 0; font-size: 1.125rem; }
+.welcome-sync p { margin: 0; }
 .new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
 .new-item h3 { margin: 0; font-size: 1rem; }
 .add-item-btn { align-self: flex-start; }
@@ -684,6 +687,7 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.13', date: '2026-11-28', notes: ['Handy und Computer lassen sich per verschlüsselter Sync-Datei abgleichen (Optionen → Geräte abgleichen). Pro Eintrag gilt die neuere Änderung.'] },
     { v: '1.0.12', date: '2026-11-28', notes: ['Eine CSV-Datei lässt sich unter Android per „Teilen“ direkt an Nullpunkt schicken.', 'Der Monatsabschluss schlägt vor, wie die Balancen ausgeglichen werden, und übernimmt alles mit einem Tippen.', 'Im Posteingang nach rechts wischen übernimmt den Vorschlag, nach links heisst später.', 'Nach jedem Import zeigt der Lernfortschritt, wie viele Zahlungen schon einen Vorschlag haben.', 'Enthält die Bankdatei einen Kontostand, prüft Nullpunkt, ob die eigene Rechnung damit übereinstimmt.', 'Beim Monatsabschluss gibt es einen kurzen Rückblick auf den Monat.'] },
     { v: '1.0.11', date: '2026-11-28', notes: ['In „Buchungen“ lassen sich mit „Auswählen“ mehrere Buchungen markieren und gemeinsam löschen.', 'Der neueste Monat lässt sich ganz löschen und neu beginnen.'] },
     { v: '1.0.10', date: '2026-11-28', notes: ['Im Posteingang lässt sich mit „Neuer Posten“ direkt ein Posten anlegen, auf Wunsch in einer neuen Gruppe. Die Zahlung wird gleich zugeordnet.', 'Zahlungen lassen sich im Posteingang vor dem Zuordnen umbenennen.'] },
@@ -1253,7 +1257,30 @@ App.Repo = (() => {
     return out;
   }
 
-  return { loadSettings, settingsOp, listAccounts, loadSnapshot, dumpAll };
+  /*
+   * Löschspuren für den Abgleich zwischen Geräten: { s: Bereich, id, at: Zeitpunkt }.
+   * Ohne sie käme Gelöschtes beim Zusammenführen vom anderen Gerät zurück.
+   * Spuren älter als 400 Tage fallen weg.
+   */
+  const TOMB_DAYS = 400;
+  async function loadTombs() {
+    const row = (await DB.getAll('meta')).find((r) => r.key === 'tombstones');
+    return (row && Array.isArray(row.value)) ? row.value : [];
+  }
+  function mergeTombs(...lists) {
+    const keep = Date.now() - TOMB_DAYS * 86400000;
+    const map = new Map();
+    lists.flat().forEach((t) => {
+      if (!t || Date.parse(t.at) < keep) return;
+      const k = `${t.s}|${t.id}`;
+      const o = map.get(k);
+      if (!o || o.at < t.at) map.set(k, t);
+    });
+    return [...map.values()];
+  }
+  const tombsOp = (list) => ({ store: 'meta', put: { key: 'tombstones', value: list } });
+
+  return { loadSettings, settingsOp, listAccounts, loadSnapshot, dumpAll, loadTombs, mergeTombs, tombsOp };
 })();
 
 /* ==========================================================================
@@ -1747,13 +1774,14 @@ App.Importer = (() => {
    * Nur Wörter ganz in Grossbuchstaben mit mindestens 4 Buchstaben und ohne Ziffern.
    * Kürzel wie SBB, BVB oder AG bleiben gross, gemischte Schreibweisen bleiben unverändert.
    */
-  const KEEP_UPPER = new Set(['IKEA', 'SWICA', 'GLKB', 'BCGE', 'BEKB', 'SUVA', 'NZZ']);
+  const KEEP_UPPER = new Set(['IKEA', 'SWICA', 'GLKB', 'BCGE', 'BEKB', 'SUVA', 'NZZ', 'TWINT', 'COOP', 'REWE', 'ALDI', 'LIDL']);
   const FIXED_CASE = { GMBH: 'GmbH', MBH: 'mbH', AND: 'and', UND: 'und', DER: 'der', DIE: 'die', DAS: 'das' };
   function prettyCase(text) {
     return String(text || '').split(' ').map((word) => word.split(/([-/])/).map((part) => {
       const letters = part.replace(/[^A-Za-zÀ-ÿ]/g, '');
       if (FIXED_CASE[part.toUpperCase()] && part === part.toUpperCase()) return FIXED_CASE[part.toUpperCase()];
-      if (letters.length < 4 || /\d/.test(part) || letters !== letters.toUpperCase() || KEEP_UPPER.has(part)) return part;
+      /* Platzhalter wie [IBAN] bleiben, ebenso Marken, die gross geschrieben werden */
+      if (letters.length < 4 || /\d|\[|\]/.test(part) || letters !== letters.toUpperCase() || KEEP_UPPER.has(part)) return part;
       return part.charAt(0) + part.slice(1).toLowerCase();
     }).join('')).join(' ');
   }
@@ -1834,8 +1862,9 @@ App.Importer = (() => {
        * bereinigte Empfänger und der Verwendungszweck als Notiz. Ist der Empfänger nur
        * ein Fachwort wie „Lastschrift“, dient der Zusatztext als Empfänger.
        */
-      const nice = (x) => sanitize(prettyCase(tidy(x)));
-      const useMain = main && merchantKey(tidy(main));
+      /* Zuerst Bankdaten maskieren, dann verschönern: sonst könnte das Kürzen von Nummern Reste einer IBAN stehen lassen. */
+      const nice = (x) => prettyCase(tidy(sanitize(x)));
+      const useMain = main && merchantKey(tidy(sanitize(main)));
       const text = (useMain ? nice(main) : nice(rawText)) || 'Ohne Text';
       items.push({ date, amountMinor: amt, text, note: useMain && extra ? purpose(extra, text) : '', rawText, transfer: OWN.test(rawText) });
     });
@@ -1988,7 +2017,27 @@ App.State = (() => {
     notify();
   }
 
-  async function commit(ops) { await DB.apply(ops); await refresh(); }
+  /*
+   * Schreibt Änderungen. Jeder geschriebene Datensatz bekommt updatedAt, die
+   * Einstellungen changedAt, jede Löschung eine Löschspur. Beides braucht der
+   * Abgleich zwischen Geräten: Die neuere Änderung gewinnt, Gelöschtes bleibt gelöscht.
+   * extraTombs: Löschungen ausserhalb der Datenbereiche, etwa wiederkehrende Vorlagen.
+   */
+  async function commit(ops, extraTombs = []) {
+    const now = new Date().toISOString();
+    const out = ops.map((op) => {
+      if (!op.put) return op;
+      if (op.store === 'meta') return op.put.key === 'settings' ? { store: 'meta', put: { ...op.put, value: { ...op.put.value, changedAt: now } } } : op;
+      return { store: op.store, put: { ...op.put, updatedAt: now } };
+    });
+    const tombs = [
+      ...ops.filter((op) => op.del && op.store !== 'meta').map((op) => ({ s: op.store, id: op.del, at: now })),
+      ...extraTombs.map((t) => ({ ...t, at: now })),
+    ];
+    if (tombs.length) out.push(Repo.tombsOp(Repo.mergeTombs(await Repo.loadTombs(), tombs)));
+    await DB.apply(out);
+    await refresh();
+  }
   const puts = (store, rows) => rows.map((put) => ({ store, put }));
   const monthOps = (m) => [{ store: 'months', put: m.month }, ...puts('groups', m.groups), ...puts('items', m.items)];
 
@@ -2427,7 +2476,7 @@ App.State = (() => {
     return commit(ops);
   }
 
-  const deleteRecurring = (id) => patchSettings({ recurring: (s.settings.recurring || []).filter((r) => r.id !== id) });
+  const deleteRecurring = (id) => commit([Repo.settingsOp({ ...s.settings, recurring: (s.settings.recurring || []).filter((r) => r.id !== id) })], [{ s: 'recurring', id }]);
 
   /* ---- Bank-Import ---- */
   const saveImportProfile = (sig, mapping) => patchSettings({ importProfiles: { ...(s.settings.importProfiles || {}), [sig]: mapping } });
@@ -2597,7 +2646,7 @@ App.State = (() => {
 
 
   return {
-    s, subscribe, notify, refresh, clear, patchSettings, createAccount, renameAccount, switchAccount, deleteAccount,
+    s, subscribe, notify, refresh, clear, commit, patchSettings, createAccount, renameAccount, switchAccount, deleteAccount,
     createMonth, saveMonthNote, setPlanned, reorder, moveItemTo, addGroup, addPiggy, updateGroup, addItem, updateItem, moveItem, moveGroup,
     txUsing, deleteItem, deleteGroup, saveTransaction, deleteTransaction, deleteTransactions, latestMonth, deleteMonth,
     suggestFor, forgetRules, forgetNames, assign, addItemAndAssign, applyCloseProposal, assignMany, moveBudget, restToPiggy,
@@ -2755,13 +2804,15 @@ App.Backup = (() => {
     if (errors.length) return { ok: false, errors };
 
     const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+    /* Änderungszeit für den Abgleich zwischen Geräten */
+    const upd = (r) => (isStr(r.updatedAt) && r.updatedAt.length <= 40 ? { updatedAt: r.updatedAt } : {});
     const metaRow = Array.isArray(d.meta) ? d.meta.find((m) => m && m.key === 'settings') : null;
     const sv = (metaRow && metaRow.value) || {};
     const data = {
-      accounts: d.accounts.map((r) => ({ ...pick(r, ['id', 'name', 'currency', 'createdAt']), ...(r.demo === true ? { demo: true } : {}) })),
-      months: d.months.map((r) => ({ ...pick(r, ['id', 'accountId', 'ym', 'createdAt']), note: isStr(r.note) ? r.note : '' })),
-      groups: d.groups.map((r) => pick(r, ['id', 'accountId', 'monthId', 'lineId', 'name', 'type', 'sort'])),
-      items: d.items.map((r) => ({ ...pick(r, ['id', 'accountId', 'monthId', 'groupId', 'lineId', 'name', 'sort', 'plannedMinor', 'kind']), goalMinor: r.goalMinor ?? 0, goalDate: r.goalDate ?? '', motivation: r.motivation ?? '' })),
+      accounts: d.accounts.map((r) => ({ ...pick(r, ['id', 'name', 'currency', 'createdAt']), ...(r.demo === true ? { demo: true } : {}), ...upd(r) })),
+      months: d.months.map((r) => ({ ...pick(r, ['id', 'accountId', 'ym', 'createdAt']), note: isStr(r.note) ? r.note : '', ...upd(r) })),
+      groups: d.groups.map((r) => ({ ...pick(r, ['id', 'accountId', 'monthId', 'lineId', 'name', 'type', 'sort']), ...upd(r) })),
+      items: d.items.map((r) => ({ ...pick(r, ['id', 'accountId', 'monthId', 'groupId', 'lineId', 'name', 'sort', 'plannedMinor', 'kind']), goalMinor: r.goalMinor ?? 0, goalDate: r.goalDate ?? '', motivation: r.motivation ?? '', ...upd(r) })),
       transactions: d.transactions.map((r) => ({
         ...pick(r, ['id', 'accountId', 'monthId', 'date', 'type', 'merchant', 'note', 'amountMinor', 'createdAt', 'updatedAt']),
         ...(isStr(r.importKey) ? { importKey: r.importKey } : {}),
@@ -2808,6 +2859,253 @@ App.Backup = (() => {
 /* ==========================================================================
    9 UI: DOM-Helfer, Sheet, Bestätigung, Toast, Betragsfeld
    ========================================================================== */
+/* ==========================================================================
+   8c ABGLEICH: Laptop und Handy per verschlüsselter Sync-Datei zusammenführen
+   Kein Server: Die Datei wird bewusst weitergegeben (Teilen, Drive, Mail).
+   Verschlüsselt mit einem Schlüssel aus dem App-Passwort und einem gemeinsamen
+   Salz (syncSalt). Haben beide Geräte dasselbe App-Passwort, öffnet das andere
+   Gerät die Datei ohne Rückfrage. Beim Einlesen gewinnt pro Datensatz die neuere
+   Änderung, Löschspuren verhindern, dass Gelöschtes zurückkommt.
+   ========================================================================== */
+App.Sync = (() => {
+  const { Config, Crypto, DB, Repo, State, Backup } = App;
+  const AAD = 'nullpunkt-sync-v1';
+  const STORES = ['accounts', 'months', 'groups', 'items', 'transactions'];
+  /* Einstellungen, die zu diesem Gerät gehören und nie übernommen werden */
+  const LOCAL_KEYS = ['activeAccountId', 'theme', 'privacy', 'autoLockMin', 'effects', 'seenVersion', 'lastBackupAt', 'backupSnoozeUntil', 'syncSalt', 'syncOutAt', 'syncInAt'];
+  let key = null, salt = null, ready = Promise.resolve();
+
+  const deviceName = () => (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Handy' : 'Computer');
+  const isSyncFile = (o) => !!o && o.app === 'nullpunkt' && o.format === 'sync';
+
+  /**
+   * Nach dem Entsperren: Salz sicherstellen (wartet, damit keine andere Änderung
+   * es überschreibt), dann den Sync-Schlüssel im Hintergrund ableiten.
+   */
+  async function prime(password) {
+    if (!State.s.settings) return;
+    if (!State.s.settings.syncSalt) await State.patchSettings({ syncSalt: Crypto.b64(crypto.getRandomValues(new Uint8Array(16))) });
+    salt = State.s.settings.syncSalt;
+    key = null;
+    ready = Crypto.kek(password, Crypto.unb64(salt)).then((k) => { key = k; }).catch(() => { key = null; });
+    return ready;
+  }
+  function forget() { key = null; salt = null; }
+
+  /** Verschlüsselte Sync-Datei mit allen Konten, Einstellungen und Löschspuren */
+  async function build() {
+    await ready;
+    if (!key) throw new Error('nokey');
+    const dump = await Repo.dumpAll();
+    const settings = (dump.meta.find((m) => m.key === 'settings') || {}).value || {};
+    const tombstones = (dump.meta.find((m) => m.key === 'tombstones') || {}).value || [];
+    const now = new Date().toISOString();
+    const payload = {
+      app: Config.APP_ID, schemaVersion: Config.SCHEMA_VERSION, exportedAt: now, device: deviceName(),
+      changedAt: settings.changedAt || '', tombstones,
+      data: { ...Object.fromEntries(STORES.map((st) => [st, dump[st]])), meta: [{ key: 'settings', value: settings }] },
+    };
+    const box = await Crypto.seal(key, Crypto.te.encode(JSON.stringify(payload)), AAD);
+    await State.patchSettings({ syncOutAt: now });
+    return JSON.stringify({
+      app: 'nullpunkt', format: 'sync', version: 1, createdAt: now, device: deviceName(),
+      kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: Crypto.ITER, salt },
+      cipher: 'AES-GCM', iv: Crypto.b64(box.iv), data: Crypto.b64(box.ct),
+    });
+  }
+
+  /**
+   * Entschlüsselt eine Sync-Datei. Ohne password mit dem eigenen Schlüssel,
+   * sonst mit dem Passwort des anderen Geräts. Wirft 'password', wenn eines nötig ist,
+   * und 'wrong' bei falschem Passwort. Nach erfolgreicher Eingabe übernimmt das Gerät
+   * das Salz der Datei, damit es künftig ohne Rückfrage geht.
+   */
+  async function open(o, password) {
+    const fileSalt = o.kdf && o.kdf.salt;
+    const it = o.kdf && o.kdf.iterations;
+    if (typeof fileSalt !== 'string' || !Number.isInteger(it) || it < 100000 || it > 5000000) throw new Error('format');
+    await ready;
+    let k = key;
+    if (password !== undefined) k = await Crypto.kek(password, Crypto.unb64(fileSalt), it);
+    else if (!k || fileSalt !== salt || it !== Crypto.ITER) throw new Error('password');
+    let text;
+    try { text = Crypto.td.decode(await Crypto.unseal(k, { iv: Crypto.unb64(o.iv), ct: Crypto.unb64(o.data) }, AAD)); }
+    catch (e) { throw new Error(password !== undefined ? 'wrong' : 'password'); }
+    if (password !== undefined && fileSalt !== salt && it === Crypto.ITER) {
+      salt = fileSalt; key = k;
+      await State.patchSettings({ syncSalt: fileSalt });
+    }
+    return JSON.parse(text);
+  }
+
+  const stamp = (r) => (r && (r.updatedAt || r.createdAt)) || '';
+  const isStr = (v) => typeof v === 'string';
+
+  /** Einstellungen zusammenführen: Listen und Zuordnungen vereinen, Gerätewerte behalten */
+  function mergeSettings(local, remote, tombs) {
+    const remoteNewer = (remote.changedAt || '') > (local.changedAt || '');
+    const newer = remoteNewer ? remote : local, older = remoteNewer ? local : remote;
+    const out = { ...older, ...newer };
+    const perAcc = (k) => {
+      const res = {};
+      new Set([...Object.keys(older[k] || {}), ...Object.keys(newer[k] || {})]).forEach((acc) => { res[acc] = { ...((older[k] || {})[acc] || {}), ...((newer[k] || {})[acc] || {}) }; });
+      return res;
+    };
+    out.rules = perAcc('rules');
+    out.names = perAcc('names');
+    out.importProfiles = { ...(older.importProfiles || {}), ...(newer.importProfiles || {}) };
+    const maxMap = (k) => {
+      const res = { ...(older[k] || {}) };
+      Object.entries(newer[k] || {}).forEach(([a, v]) => { if (res[a] === undefined || v > res[a]) res[a] = v; });
+      return res;
+    };
+    out.lastImportAt = maxMap('lastImportAt');
+    out.celebrated = maxMap('celebrated');
+    out.balances = { ...(older.balances || {}), ...(newer.balances || {}) };
+    const ls = {};
+    new Set([...Object.keys(older.learnStats || {}), ...Object.keys(newer.learnStats || {})]).forEach((acc) => {
+      const m = new Map();
+      [...((older.learnStats || {})[acc] || []), ...((newer.learnStats || {})[acc] || [])].forEach((e) => m.set(e.at, e));
+      ls[acc] = [...m.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-12);
+    });
+    out.learnStats = ls;
+    const rec = new Map();
+    [...(older.recurring || []), ...(newer.recurring || [])].forEach((r) => rec.set(r.id, r));
+    out.recurring = [...rec.values()].filter((r) => !tombs.has(`recurring|${r.id}`));
+    LOCAL_KEYS.forEach((k) => { if (local[k] !== undefined) out[k] = local[k]; else delete out[k]; });
+    return out;
+  }
+
+  /**
+   * Führt den Stand einer Sync-Datei mit diesem Gerät zusammen.
+   * remote: geprüfte Daten (Backup.validate), remoteTombs: Löschspuren der Datei.
+   * Liefert Zahlen für die Zusammenfassung.
+   */
+  async function merge(remote, remoteTombs, remoteSettings) {
+    const local = await Repo.dumpAll();
+    const localSettings = (local.meta.find((m) => m.key === 'settings') || {}).value || {};
+    const now = new Date().toISOString();
+    const tombList = Repo.mergeTombs(await Repo.loadTombs(), remoteTombs);
+    const tombs = new Map(tombList.map((t) => [`${t.s}|${t.id}`, t]));
+    const newTombs = [];
+
+    /* 1. Pro Datensatz gewinnt die neuere Änderung, ausser eine neuere Löschspur */
+    const fin = {}, localById = {};
+    STORES.forEach((st) => {
+      const L = new Map(local[st].map((r) => [r.id, r])), R = new Map(remote[st].map((r) => [r.id, r]));
+      localById[st] = L;
+      const out = new Map();
+      new Set([...L.keys(), ...R.keys()]).forEach((id) => {
+        const l = L.get(id), r = R.get(id);
+        const win = !l ? r : !r ? l : (stamp(r) > stamp(l) ? r : l);
+        const t = tombs.get(`${st}|${id}`);
+        if (t && t.at >= stamp(win)) return;
+        out.set(id, win);
+      });
+      fin[st] = out;
+    });
+    const drop = (st, id) => { fin[st].delete(id); newTombs.push({ s: st, id, at: now }); };
+    const prefer = (a, b, st) => {
+      const la = localById[st].has(a.id), lb = localById[st].has(b.id);
+      if (la !== lb) return la ? a : b;
+      return stamp(a) >= stamp(b) ? a : b;
+    };
+
+    /* 2. Verweise prüfen: Monat braucht Konto, Gruppe Monat, Posten Gruppe, Buchung Monat */
+    fin.months.forEach((m, id) => { if (!fin.accounts.has(m.accountId)) fin.months.delete(id); });
+    fin.groups.forEach((g, id) => { if (!fin.months.has(g.monthId)) fin.groups.delete(id); });
+
+    /* 3. Auf beiden Geräten neu begonnene Monate: gleiche lineId im gleichen Monat zusammenlegen */
+    const groupMap = new Map();
+    const gKey = new Map();
+    [...fin.groups.values()].forEach((g) => {
+      const k = `${g.monthId}|${g.lineId}`;
+      const other = gKey.get(k);
+      if (!other) { gKey.set(k, g); return; }
+      const keep = prefer(other, g, 'groups'), lose = keep === g ? other : g;
+      gKey.set(k, keep); groupMap.set(lose.id, keep.id); drop('groups', lose.id);
+    });
+    fin.items.forEach((i, id) => {
+      if (groupMap.has(i.groupId)) fin.items.set(id, { ...i, groupId: groupMap.get(i.groupId) });
+      if (!fin.groups.has(fin.items.get(id).groupId)) fin.items.delete(id);
+    });
+    const itemMap = new Map();
+    const iKey = new Map();
+    [...fin.items.values()].forEach((i) => {
+      const k = `${i.monthId}|${i.lineId}`;
+      const other = iKey.get(k);
+      if (!other) { iKey.set(k, i); return; }
+      const keep = prefer(other, i, 'items'), lose = keep === i ? other : i;
+      iKey.set(k, keep); itemMap.set(lose.id, keep.id); drop('items', lose.id);
+    });
+
+    /* 4. Buchungen: Verweise anpassen, doppelte Importe und doppelt bestätigte Vorlagen zusammenlegen */
+    const byImport = new Map(), byRec = new Map();
+    [...fin.transactions.values()].forEach((t) => {
+      if (!fin.months.has(t.monthId)) { fin.transactions.delete(t.id); return; }
+      let splits = t.splits.map((x) => ({ ...x, itemId: itemMap.get(x.itemId) || x.itemId }));
+      if (splits.some((x) => !fin.items.has(x.itemId))) splits = [];
+      const changed = JSON.stringify(splits) !== JSON.stringify(t.splits);
+      let cur = changed ? { ...t, splits } : t;
+      fin.transactions.set(t.id, cur);
+      const pairUp = (map, k) => {
+        if (!k) return;
+        const other = map.get(k);
+        if (!other) { map.set(k, cur); return; }
+        if (other.id === cur.id) return;
+        /* Zugeordnet geht vor, sonst die neuere Änderung */
+        const keep = (other.splits.length > 0) !== (cur.splits.length > 0) ? (other.splits.length ? other : cur) : prefer(other, cur, 'transactions');
+        const lose = keep === cur ? other : cur;
+        map.set(k, keep); drop('transactions', lose.id);
+        cur = keep;
+      };
+      pairUp(byImport, t.importKey);
+      if (fin.transactions.has(cur.id)) pairUp(byRec, cur.recurringId ? `${cur.recurringId}|${cur.monthId}` : '');
+    });
+
+    /* 5. Unterschiede zu diesem Gerät schreiben, Zeitstempel bleiben erhalten */
+    const ops = [];
+    const counts = { added: 0, changed: 0, removed: 0, tx: { added: 0, changed: 0, removed: 0 } };
+    STORES.forEach((st) => {
+      const L = localById[st];
+      fin[st].forEach((r, id) => {
+        const l = L.get(id);
+        if (l && JSON.stringify(l) === JSON.stringify(r)) return;
+        ops.push({ store: st, put: r });
+        const k = l ? 'changed' : 'added';
+        counts[k]++; if (st === 'transactions') counts.tx[k]++;
+      });
+      L.forEach((r, id) => {
+        if (fin[st].has(id)) return;
+        ops.push({ store: st, del: id });
+        counts.removed++; if (st === 'transactions') counts.tx.removed++;
+        if (!tombs.has(`${st}|${id}`)) newTombs.push({ s: st, id, at: now });
+      });
+    });
+    const settings = mergeSettings(localSettings, remoteSettings, tombs);
+    settings.syncInAt = now;
+    ops.push(Repo.settingsOp(settings));
+    ops.push(Repo.tombsOp(Repo.mergeTombs(tombList, newTombs)));
+    await DB.apply(ops);
+    await State.refresh();
+    return counts;
+  }
+
+  /** Datei öffnen, prüfen und zusammenführen */
+  async function receive(o, password) {
+    const payload = await open(o, password);
+    const res = Backup.validate(payload);
+    if (!res.ok) { const e = new Error('invalid'); e.errors = res.errors; throw e; }
+    const okTomb = (t) => t && STORES.concat('recurring').includes(t.s) && isStr(t.id) && t.id.length <= 200 && isStr(t.at) && t.at.length <= 40;
+    const remoteTombs = Array.isArray(payload.tombstones) ? payload.tombstones.filter(okTomb).map((t) => ({ s: t.s, id: t.id, at: t.at })) : [];
+    const settings = { ...res.data.meta[0].value, changedAt: isStr(payload.changedAt) ? payload.changedAt.slice(0, 40) : '' };
+    const counts = await merge(res.data, remoteTombs, settings);
+    return { counts, from: isStr(payload.device) ? payload.device : 'anderen Gerät', at: payload.exportedAt };
+  }
+
+  return { prime, forget, build, open, receive, isSyncFile, deviceName, get ready() { return ready; } };
+})();
+
 /* ==========================================================================
    8b DEMO: Beispielkonto mit Vormonat und laufendem Monat
    Alles Erfundene steht in einem eigenen Konto „Demo-Haushalt“, das man
@@ -4342,6 +4640,7 @@ App.Views = (() => {
     let raw;
     try { raw = JSON.parse(await file.text()); }
     catch (e) { toast('Die Datei ist kein gültiges JSON.', true); return; }
+    if (App.Sync.isSyncFile(raw)) { syncReceive(raw); return; }
     if (App.Crypto.isEncryptedBackup(raw)) { askBackupPassword(raw); return; }
     await importParsed(raw);
   }
@@ -4363,6 +4662,119 @@ App.Views = (() => {
     if (!ok) return;
     await guard(Backup.restore(res.data));
     toast('Backup importiert');
+  }
+
+  /* ---- Geräte abgleichen ---- */
+  /** Sync-Datei aus geteilten Bytes erkennen, sonst null */
+  function parseSync(buf) {
+    try {
+      const text = Importer.decode(buf).trim();
+      if (!text.startsWith('{')) return null;
+      const o = JSON.parse(text);
+      return App.Sync.isSyncFile(o) ? o : null;
+    } catch (e) { return null; }
+  }
+
+  const when = (iso) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' });
+
+  /** Sync-Datei erstellen und weitergeben: am Handy per Teilen, am Computer als Download */
+  async function syncGive(forceDownload) {
+    let text;
+    try { text = await App.Sync.build(); } catch (e) {
+      toast(e.message === 'nokey' ? 'Sperre die App einmal und entsperre sie wieder, dann klappt es.' : 'Die Sync-Datei liess sich nicht erstellen.', true);
+      return;
+    }
+    const stampName = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '').replace(/^(\d{8})(\d{4})$/, '$1-$2');
+    const name = `nullpunkt-sync-${stampName}.txt`;
+    const file = new File([text], name, { type: 'text/plain' });
+    if (!forceDownload && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Nullpunkt Sync-Datei' });
+        toast('Sync-Datei weitergegeben');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    downloadText(name, text, 'text/plain', 'Kopiere den Text in eine Datei mit der Endung .txt und öffne sie auf dem anderen Gerät.');
+    toast('Sync-Datei gespeichert');
+  }
+
+  /** Sync-Datei einlesen: ohne Passwort, wenn möglich, sonst mit dem Passwort des anderen Geräts */
+  async function syncReceive(o, password) {
+    try {
+      const r = await App.Sync.receive(o, password);
+      const c = r.counts;
+      const total = c.added + c.changed + c.removed;
+      const line = (n, text) => n > 0 && h('li', {}, h('b', { class: 'num' }, String(n)), ` ${text}`);
+      sheet('Abgeglichen', (close) => h('div', { class: 'form' },
+        h('p', {}, `Stand vom ${r.from === 'Handy' ? 'Handy' : r.from === 'Computer' ? 'Computer' : 'anderen Gerät'}${r.at ? `, ${when(r.at)}` : ''}.`),
+        total === 0
+          ? h('p', { class: 'done-line' }, icon('check'), 'Beide Geräte waren schon auf demselben Stand.')
+          : h('ul', { class: 'result-list' },
+            line(c.tx.added, c.tx.added === 1 ? 'neue Buchung' : 'neue Buchungen'),
+            line(c.tx.changed, c.tx.changed === 1 ? 'geänderte Buchung' : 'geänderte Buchungen'),
+            line(c.tx.removed, c.tx.removed === 1 ? 'gelöschte Buchung' : 'gelöschte Buchungen'),
+            (() => { const n = c.added + c.changed + c.removed - c.tx.added - c.tx.changed - c.tx.removed; return line(n, n === 1 ? 'Änderung an Konten, Monaten oder Posten' : 'Änderungen an Konten, Monaten und Posten'); })()),
+        h('p', { class: 'small soft' }, 'Pro Eintrag gilt die neuere Änderung. Gib vor dem nächsten Wechsel wieder eine Sync-Datei weiter.'),
+        h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: close }, 'Fertig')));
+      Fun.vibrate([12, 30, 12]);
+    } catch (e) {
+      if (e.message === 'password' || e.message === 'wrong') { syncPassword(o, e.message === 'wrong'); return; }
+      if (e.message === 'invalid') { toast('Die Sync-Datei ist beschädigt und wurde nicht übernommen.', true); return; }
+      console.error(e && e.name);
+      toast('Die Sync-Datei liess sich nicht einlesen. Deine Daten sind unverändert.', true);
+    }
+  }
+
+  function syncPassword(o, wrong) {
+    sheet('Passwort des anderen Geräts', (close) => {
+      const pw = pwField('sy-pw', 'current-password');
+      const err = h('p', { class: 'error', role: 'alert' }, wrong ? 'Das Passwort stimmt nicht.' : '');
+      const btn = h('button', { class: 'btn btn-primary btn-wide' }, 'Abgleichen');
+      setTimeout(() => pw.focus(), 50);
+      return h('form', {
+        class: 'form', novalidate: true,
+        onsubmit: async (e) => {
+          e.preventDefault();
+          btn.disabled = true; btn.textContent = 'Wird entschlüsselt …';
+          close();
+          await syncReceive(o, pw.value);
+        },
+      },
+      h('p', {}, `Diese Sync-Datei kommt vom ${o.device === 'Handy' ? 'Handy' : o.device === 'Computer' ? 'Computer' : 'anderen Gerät'}. Gib dessen App-Passwort ein.`),
+      h('p', { class: 'small soft' }, 'Haben beide Geräte dasselbe App-Passwort, geht der Abgleich künftig ohne diese Frage.'),
+      userField('Nullpunkt'), h('div', { class: 'field' }, h('label', { for: 'sy-pw' }, 'App-Passwort'), pw), err, btn);
+    });
+  }
+
+  /** Knopf mit Dateiwahl für eine Sync-Datei */
+  function syncFileButton(label, cls) {
+    const file = h('input', { type: 'file', accept: '.txt,.json,text/plain,application/json', class: 'sr', tabindex: -1, 'aria-hidden': 'true' });
+    file.addEventListener('change', async () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      if (f.size > 25 * 1024 * 1024) { toast('Die Datei ist zu gross.', true); return; }
+      const o = parseSync(await f.arrayBuffer());
+      if (!o) { toast('Das ist keine Nullpunkt-Sync-Datei.', true); return; }
+      syncReceive(o);
+    });
+    return [file, h('button', { type: 'button', class: cls, onclick: () => file.click() }, label)];
+  }
+
+  function syncSettings() {
+    const st = S.settings;
+    const canShare = !!(navigator.canShare && navigator.share);
+    return h('section', { class: 'section' }, h('h2', {}, 'Geräte abgleichen'),
+      h('p', { class: 'lead' }, 'Arbeitest du auf Handy und Computer, gib beim Wechsel eine Sync-Datei weiter, etwa per Quick Share, Google Drive oder Mail an dich selbst. Das andere Gerät führt beide Stände zusammen. Die Datei ist verschlüsselt, ein Server ist nicht beteiligt.'),
+      h('div', { class: 'btn-row' },
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => syncGive(false) }, canShare ? 'Sync-Datei weitergeben' : 'Sync-Datei speichern'),
+        canShare && h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => syncGive(true) }, 'Als Datei speichern'),
+        syncFileButton('Sync-Datei einlesen', 'btn')),
+      h('p', { class: 'small soft', style: 'margin-top:.5rem' },
+        [st.syncOutAt && `Zuletzt weitergegeben: ${when(st.syncOutAt)}`, st.syncInAt && `Zuletzt eingelesen: ${when(st.syncInAt)}`].filter(Boolean).join(' · ') || 'Noch nie abgeglichen.'),
+      h('p', { class: 'small soft' }, 'Ohne Passwortfrage klappt es, wenn beide Geräte dasselbe App-Passwort haben.'));
   }
 
   function importButton(label, cls) {
@@ -4409,6 +4821,7 @@ App.Views = (() => {
           h('button', { type: 'button', class: 'btn btn-primary', onclick: () => saveBackup() }, 'Backup sichern'),
           importButton('Backup importieren', 'btn')),
         h('p', { class: 'small soft', style: 'margin-top:.5rem' }, st.lastBackupAt ? `Letztes Backup: ${new Date(st.lastBackupAt).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Noch kein Backup gesichert.')),
+      syncSettings(),
       securitySettings(),
       importSettings(),
       recurringSettings(),
@@ -4446,7 +4859,7 @@ App.Views = (() => {
    * Bei einer neuen Einrichtung ohne Konten wird die Version nur still gemerkt.
    */
   async function announceVersion() {
-    if (S.settings.seenVersion === Config.APP_VERSION) return;
+    if (!S.settings || S.settings.seenVersion === Config.APP_VERSION) return;
     const updated = S.accounts.length > 0;
     await guard(State.patchSettings({ seenVersion: Config.APP_VERSION }));
     if (updated) toast(`Neu: Version ${Config.APP_VERSION}. Mehr unter Optionen.`);
@@ -5377,12 +5790,17 @@ App.Views = (() => {
      ====================================================================== */
 
   /** Nach dem Entsperren: Datenschutz-Pflege, dann Daten laden */
-  async function afterOpen() {
+  async function afterOpen(password) {
     await App.Maintenance.run();
     await State.refresh();
+    if (password) await App.Sync.prime(password).catch(() => {});
     await announceVersion();
     const shared = await takeShared();
-    if (shared && S.snap) importSheet(shared);
+    if (shared) {
+      const obj = parseSync(shared.buf);
+      if (obj) syncReceive(obj);
+      else if (S.snap) importSheet(shared);
+    }
   }
 
   /**
@@ -5439,7 +5857,7 @@ App.Views = (() => {
         btn.disabled = true; btn.textContent = 'Wird verschlüsselt …';
         try {
           await App.Vault.setup(pw.value);
-          await afterOpen();
+          await afterOpen(pw.value);
         } catch (ex) {
           console.error(ex && ex.name);
           btn.disabled = false; btn.textContent = 'Passwort festlegen';
@@ -5482,7 +5900,7 @@ App.Views = (() => {
           pw.select();
           return;
         }
-        await afterOpen();
+        await afterOpen(pw.value);
       },
     }, userField('Nullpunkt'), h('div', { class: 'field' }, h('label', { for: 'v-pw' }, 'App-Passwort'), pw), err, btn);
     return h('div', { class: 'welcome lock' },
@@ -5607,6 +6025,7 @@ App.Views = (() => {
           btn.disabled = true; btn.textContent = 'Wird geändert …';
           const ok = await App.Vault.changePassword(old.value, pw.value);
           if (!ok) { btn.disabled = false; btn.textContent = 'Passwort ändern'; err.textContent = 'Das bisherige Passwort stimmt nicht.'; old.select(); return; }
+          await App.Sync.prime(pw.value).catch(() => {});
           close();
           toast('Passwort geändert');
         },
@@ -5674,6 +6093,10 @@ App.Views = (() => {
       h('div', { class: 'btn-row' },
         h('button', { type: 'button', class: 'btn', onclick: startDemo }, 'Mit Beispieldaten ausprobieren'),
         importButton('Backup importieren', 'btn btn-quiet')),
+      h('div', { class: 'welcome-sync' },
+        h('h2', {}, 'Schon auf einem anderen Gerät?'),
+        h('p', { class: 'small' }, 'Gib dort unter Optionen → Geräte abgleichen eine Sync-Datei weiter und lies sie hier ein. Am Handy kannst du sie auch per „Teilen“ an Nullpunkt schicken.'),
+        syncFileButton('Sync-Datei einlesen', 'btn')),
       h('p', { class: 'small soft' }, 'Die Beispieldaten landen in einem eigenen Konto „Demo-Haushalt“, das du jederzeit löschen kannst.'));
   }
 
@@ -5752,6 +6175,7 @@ App.Bootstrap = (async () => {
   window.addEventListener('hashchange', Router.render);
   /* Sperren: Dialoge schliessen, entschlüsselte Daten aus dem Speicher werfen */
   Vault.onLock(() => {
+    App.Sync.forget();
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     document.body.classList.remove('drag-active');
     const toastEl = document.getElementById('toast');
