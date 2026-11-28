@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ewKqpGqlnrziAsjKxLoVUpZU/6wdaL5hQ04k2OSxbNs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AZyn+csRC2K/CgEGfcW++gOwBPLB3idAFgP3IJfc008='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -586,6 +586,11 @@ dialog::backdrop { background: var(--backdrop); }
 .welcome-sync { border-top: 1px solid var(--rule); padding-top: var(--s4); display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; }
 .welcome-sync h2 { margin: 0; font-size: 1.125rem; }
 .welcome-sync p { margin: 0; }
+.transfer-toggle { align-items: flex-start; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--rule); border-radius: 12px; }
+.transfer-toggle input { width: 1.25rem; height: 1.25rem; margin-top: 2px; flex: none; }
+.transfer-toggle > span { display: flex; flex-direction: column; gap: 2px; }
+.transfer-toggle.on { border-color: var(--moss); }
+.transfer-toggle.hint { border-color: var(--open-fg); background: var(--open-bg); }
 .new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
 .new-item h3 { margin: 0; font-size: 1rem; }
 .add-item-btn { align-self: flex-start; }
@@ -687,6 +692,11 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.18', date: '2026-11-28', notes: ['Bei möglichen Umbuchungen fragt der Posteingang nur noch: „Umbuchungshaken setzen?“'] },
+    { v: '1.0.17', date: '2026-11-28', notes: ['Die Rückfrage bei möglichen Umbuchungen kommt ohne Begründung aus.'] },
+    { v: '1.0.16', date: '2026-11-28', notes: ['Erkennt die App eine mögliche Umbuchung (früher so markiert oder passender Buchungstext), fragt sie im Posteingang nach. Der Haken bleibt leer, bis du ihn setzt.', '„Alle Vorschläge übernehmen“ lässt mögliche Umbuchungen zum Prüfen aus.'] },
+    { v: '1.0.15', date: '2026-11-28', notes: ['Der Haken „Umbuchung“ ist im Posteingang immer leer und wird nur gesetzt, wenn du ihn antippst. Nichts wird mehr automatisch als Umbuchung markiert.'] },
+    { v: '1.0.14', date: '2026-11-28', notes: ['Im Posteingang lässt sich eine Zahlung direkt beim Zuordnen als Umbuchung zwischen eigenen Konten markieren.'] },
     { v: '1.0.13', date: '2026-11-28', notes: ['Handy und Computer lassen sich per verschlüsselter Sync-Datei abgleichen (Optionen → Geräte abgleichen). Pro Eintrag gilt die neuere Änderung.'] },
     { v: '1.0.12', date: '2026-11-28', notes: ['Eine CSV-Datei lässt sich unter Android per „Teilen“ direkt an Nullpunkt schicken.', 'Der Monatsabschluss schlägt vor, wie die Balancen ausgeglichen werden, und übernimmt alles mit einem Tippen.', 'Im Posteingang nach rechts wischen übernimmt den Vorschlag, nach links heisst später.', 'Nach jedem Import zeigt der Lernfortschritt, wie viele Zahlungen schon einen Vorschlag haben.', 'Enthält die Bankdatei einen Kontostand, prüft Nullpunkt, ob die eigene Rechnung damit übereinstimmt.', 'Beim Monatsabschluss gibt es einen kurzen Rückblick auf den Monat.'] },
     { v: '1.0.11', date: '2026-11-28', notes: ['In „Buchungen“ lassen sich mit „Auswählen“ mehrere Buchungen markieren und gemeinsam löschen.', 'Der neueste Monat lässt sich ganz löschen und neu beginnen.'] },
@@ -1801,9 +1811,6 @@ App.Importer = (() => {
     return [t.slice(0, 80), fx ? `Fremdwährung: ${fx[1]}` : ''].filter(Boolean).join(' · ');
   }
 
-  /* Texte, die auf eine Umbuchung zwischen eigenen Konten hindeuten */
-  const OWN = /eigene[snm]? konto|kontoübertrag|kontouebertrag|übertrag (?:auf|von|an)|umbuchung|own account|eigenüberweisung/i;
-
   /**
    * Kontostand aus der Bankdatei, falls sie einen enthält. Zuerst im Vorspann
    * („Kontostand vom 28.11.2026:“ mit Betrag daneben), sonst aus einer Saldo-Spalte
@@ -1831,6 +1838,9 @@ App.Importer = (() => {
     const at = desc ? data.find((x) => x.date === max) : [...data].reverse().find((x) => x.date === max);
     return { date: max, amountMinor: at.bal };
   }
+
+  /* Texte, die auf eine Umbuchung zwischen eigenen Konten hindeuten. Ergibt nur einen Hinweis, keine Markierung. */
+  const OWN = /eigene[snm]? konto|kontoübertrag|kontouebertrag|übertrag (?:auf|von|an)|umbuchung|own account|eigenüberweisung/i;
 
   /* Vorgemerkte Zahlungen (Reservationen) bucht die Bank später mit anderem Datum oder Text. */
   const PENDING = /^(?:reservation|reservierung|vormerkung|vorgemerkt|pending|ausstehend|in bearbeitung)$/i;
@@ -1866,7 +1876,7 @@ App.Importer = (() => {
       const nice = (x) => prettyCase(tidy(sanitize(x)));
       const useMain = main && merchantKey(tidy(sanitize(main)));
       const text = (useMain ? nice(main) : nice(rawText)) || 'Ohne Text';
-      items.push({ date, amountMinor: amt, text, note: useMain && extra ? purpose(extra, text) : '', rawText, transfer: OWN.test(rawText) });
+      items.push({ date, amountMinor: amt, text, note: useMain && extra ? purpose(extra, text) : '', rawText, transferHint: OWN.test(rawText) });
     });
     return { items, skipped, pending };
   }
@@ -2340,11 +2350,12 @@ App.State = (() => {
   }
 
   /** Ordnet eine Buchung einem Posten zu und lernt dabei den Händler. */
+  /** transfer: true/false setzt oder entfernt die Umbuchung, undefined lässt sie, wie sie ist */
   function assign(tx, lineId, type, transfer) {
     return saveTransaction({
       id: tx.id, date: tx.date, type: type || tx.type, merchant: tx.merchant, note: tx.note,
       amountMinor: tx.amountMinor, lineSplits: [{ lineId, amountMinor: tx.amountMinor }],
-      transfer: transfer || undefined,
+      transfer: transfer === undefined ? undefined : !!transfer,
     });
   }
 
@@ -2354,7 +2365,7 @@ App.State = (() => {
    * in allen späteren, schon begonnenen Monaten, damit die Zuordnung dort weitergilt.
    * plan: Geplant im Monat der Buchung. Mit dem Betrag der Zahlung bleibt die Balance 0.
    */
-  async function addItemAndAssign(tx, { groupId, groupName, name, plan }) {
+  async function addItemAndAssign(tx, { groupId, groupName, name, plan, transfer }) {
     const snap = s.snap;
     const month = snap.months.find((m) => m.id === tx.monthId);
     if (!month || !name) throw new Error('Posten ohne Monat oder Name');
@@ -2378,7 +2389,7 @@ App.State = (() => {
       } });
     }
     await commit(ops);
-    return assign(tx, lineId, type);
+    return assign(tx, lineId, type, transfer);
   }
 
   /** Übernimmt viele Vorschläge in einer einzigen Transaktion. */
@@ -2388,9 +2399,8 @@ App.State = (() => {
       const groups = Budget.groupsOf(s.snap, tx.monthId);
       const types = new Map(groups.map((g) => [g.id, g.type]));
       const splits = Budget.resolveSplits([{ lineId: sug.lineId, amountMinor: tx.amountMinor }], Budget.itemsOfMonth(s.snap, tx.monthId), types, sug.type);
-      const put = { ...tx, type: sug.type, splits, updatedAt: now };
-      if (sug.transfer && sug.type !== 'withdrawal') put.transfer = true;
-      return { store: 'transactions', put };
+      /* Sammelübernahme markiert nie als Umbuchung, das geschieht nur von Hand. */
+      return { store: 'transactions', put: { ...tx, type: sug.type, splits, updatedAt: now } };
     });
     return commit(ops);
   }
@@ -2528,7 +2538,7 @@ App.State = (() => {
       const key = await Crypto.sha256Hex(`${base}#${n}`);
       if (existing.has(key)) { dup++; continue; }
       if (first && ymOf(r.date) < first.ym) { tooOld++; continue; }
-      fresh.push({ date: r.date, text: nameFor(s.snap.account.id, r.text), note: r.note || '', transfer: !!r.transfer, srcKey: Importer.merchantKey(r.text), amountMinor: r.amountMinor, key, twin: n > 1,
+      fresh.push({ date: r.date, text: nameFor(s.snap.account.id, r.text), note: r.note || '', transferHint: !!r.transferHint, srcKey: Importer.merchantKey(r.text), amountMinor: r.amountMinor, key, twin: n > 1,
         type: r.amountMinor > 0 ? 'income' : 'expense', amt: Math.abs(r.amountMinor) });
     }
     /* Jede vorhandene Buchung darf nur einer Zeile zugeordnet werden. */
@@ -2584,7 +2594,7 @@ App.State = (() => {
       const month = Budget.monthOf(s.snap, ym);
       const id = uid();
       addedIds.push(id);
-      ops.push({ store: 'transactions', put: { id, accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transfer ? { transfer: true } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
+      ops.push({ store: 'transactions', put: { id, accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transferHint ? { transferHint: true } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
       added++;
     }
     ops.push(Repo.settingsOp({ ...s.settings, lastImportAt: { ...(s.settings.lastImportAt || {}), [acc]: now } }));
@@ -2819,6 +2829,7 @@ App.Backup = (() => {
         ...(isStr(r.recurringId) ? { recurringId: r.recurringId } : {}),
         ...(isStr(r.srcKey) ? { srcKey: r.srcKey.slice(0, 80) } : {}),
         ...(r.transfer === true && r.type !== 'withdrawal' ? { transfer: true } : {}),
+        ...(r.transferHint === true ? { transferHint: true } : {}),
         splits: r.splits.map((s) => pick(s, ['itemId', 'amountMinor'])),
       })),
       meta: [
@@ -5206,7 +5217,15 @@ App.Views = (() => {
     let celebrated = false;
     let lastId = null;
     /* Zustand im Posteingang: Entwurf für einen neuen Posten und laufendes Umbenennen */
-    const ui = { draft: null, renaming: null };
+    const ui = { draft: null, renaming: null, transfer: {} };
+    /* Umbuchung: Der Haken ist immer leer, bis du ihn selbst antippst. */
+    ui.transferFor = (t) => t.type !== 'withdrawal' && ui.transfer[t.id] === true;
+    /* Erkannte mögliche Umbuchung (früher so markiert oder passender Buchungstext): nur eine Rückfrage, entscheiden tust du */
+    ui.hintFor = (t) => {
+      if (t.type === 'withdrawal') return false;
+      const sg = State.suggestFor(t);
+      return !!((sg && sg.transfer) || t.transferHint);
+    };
     liveSheet('Posteingang', (close) => {
       const all = S.snap.transactions.filter((t) => t.splits.length === 0)
         .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
@@ -5234,9 +5253,10 @@ App.Views = (() => {
       const enter = tx.id !== lastId;
       lastId = tx.id;
       const sug = State.suggestFor(tx);
-      const withSug = all.map((t) => [t, State.suggestFor(t)]).filter(([, sg]) => sg);
+      /* Mögliche Umbuchungen bleiben aussen vor, damit du sie selbst prüfst. */
+      const withSug = all.map((t) => [t, State.suggestFor(t)]).filter(([t, sg]) => sg && !ui.hintFor(t));
       const ym = Utils.ymOf(tx.date);
-      const pick = (lineId, type) => guard(State.assign(tx, lineId, type, type === sug?.type && lineId === sug?.lineId && sug.transfer)).then(() => Fun.vibrate(12));
+      const pick = (lineId, type) => guard(State.assign(tx, lineId, type, type === 'withdrawal' ? false : ui.transferFor(tx))).then(() => Fun.vibrate(12));
       const chip = (lineId, name, type, extra) => h('button', { type: 'button', class: `chip${extra || ''}`, onclick: () => pick(lineId, type) }, name);
       const groups = Budget.pickerGroups(S.snap, ym, tx.type);
       const piggies = tx.type === 'expense' ? Budget.pickerGroups(S.snap, ym, 'withdrawal').flatMap((g) => g.items) : [];
@@ -5253,6 +5273,15 @@ App.Views = (() => {
           onLeft: () => { skipped.add(tx.id); ui.draft = null; State.notify(); },
         }),
         ui.renaming !== tx.id && coarse() && h('p', { class: 'small soft swipe-hint' }, sug ? 'Nach rechts wischen übernimmt den Vorschlag, nach links heisst später.' : 'Nach links wischen heisst später.'),
+        tx.type !== 'withdrawal' && (() => {
+          const on = ui.transferFor(tx), hint = ui.hintFor(tx);
+          return h('label', { class: `check-row transfer-toggle${on ? ' on' : ''}${hint && !on ? ' hint' : ''}` },
+            h('input', { type: 'checkbox', checked: on, 'data-fk': `tr-${tx.id}`,
+              onchange: (e) => { ui.transfer[tx.id] = e.target.checked; State.notify(); } }),
+            h('span', {},
+              h('b', {}, hint && !on ? 'Umbuchungshaken setzen?' : 'Umbuchung zwischen eigenen Konten'),
+              !(hint && !on) && h('span', { class: 'small soft' }, 'Zählt im Budget über den Posten, aber nicht bei Erhalten und Ausgegeben.')));
+        })(),
         sug && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Vorschlag'),
           h('div', { class: 'chips' }, chip(sug.lineId, sug.type === 'withdrawal' ? `Aus Sparschwein ${sug.name}` : sug.name, sug.type, ' chip-sug'))),
         groups.map((g) => h('div', { class: 'field' }, h('span', { class: 'label' }, g.name),
@@ -5391,8 +5420,9 @@ App.Views = (() => {
         const same = !isNew && Budget.itemsOfGroup(S.snap, ui.draft.groupId).find((i) => i.name.trim().toLowerCase() === n.toLowerCase());
         const d = ui.draft;
         ui.draft = null;
-        if (same) await guard(State.assign(tx, same.lineId, kind));
-        else await guard(State.addItemAndAssign(tx, { groupId: isNew ? null : d.groupId, groupName: d.groupName.trim(), name: n, plan: d.plan ? tx.amountMinor : 0 }));
+        const transfer = ui.transferFor(tx);
+        if (same) await guard(State.assign(tx, same.lineId, kind, transfer));
+        else await guard(State.addItemAndAssign(tx, { groupId: isNew ? null : d.groupId, groupName: d.groupName.trim(), name: n, plan: d.plan ? tx.amountMinor : 0, transfer }));
         Fun.vibrate(12);
         toast(same ? `Zu „${same.name}“ zugeordnet` : `Posten „${n}“ angelegt`);
       },
