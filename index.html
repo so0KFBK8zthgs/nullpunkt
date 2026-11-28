@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R3kAy4eaP/F7Z66v+QrFEhMXT67QVIsiEkoudsG2pxs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RUH8FaQPafiORNv1MEC5LU4ATd1DUECaHdOg8N9Zvxo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -312,6 +312,7 @@ dialog::backdrop { background: var(--backdrop); }
 .piggy-top .name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .piggy-why { margin: 0; padding-left: var(--s3); border-left: 3px solid var(--marker); font: italic 1rem/1.45 var(--serif); overflow-wrap: anywhere; }
 .piggy-goal[hidden] { display: none; }
+.field[hidden] { display: none; }
 /* Balance farbig: orange = noch offen, rot = überzogen, grau = erledigt */
 .bal { display: inline-block; padding: 1px 5px; margin-right: -5px; border-radius: 4px; font-variant-numeric: tabular-nums lining-nums; }
 .bal-open { background: var(--open-bg); color: var(--open-fg); font-weight: 600; }
@@ -534,6 +535,18 @@ dialog::backdrop { background: var(--backdrop); }
 .preview { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
 .preview-row { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: var(--s2); align-items: baseline; padding: var(--s1) 0; border-bottom: 1px solid var(--rule); font-size: .875rem; }
 .preview-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dup-ask { display: flex; flex-direction: column; gap: var(--s2); }
+.dup-list { display: flex; flex-direction: column; padding: var(--s1) var(--s3); border-radius: 12px; background: var(--open-bg); }
+.dup-row { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: var(--s2); align-items: baseline; padding: var(--s1) 0; font-size: .875rem; }
+.dup-list .dup-row + .dup-row { border-top: 1px solid var(--rule); }
+.dup-cards { display: flex; flex-direction: column; gap: var(--s2); }
+.dup-card { border: 1px solid var(--rule); border-left: 4px solid var(--open-fg); border-radius: 12px; padding: var(--s2) var(--s3); }
+.dup-why { margin: 0 0 var(--s1); }
+.versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.versions > li { padding-bottom: var(--s3); border-bottom: 1px solid var(--rule); }
+.versions > li:first-child .version-head b { color: var(--moss); }
+.version-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
+.versions ul { margin: var(--s1) 0 0; padding-left: 1.25rem; }
 .result-list { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: var(--s1); }
 
 /* Startansicht „Jetzt“ */
@@ -627,9 +640,26 @@ App.Config = (() => {
     { name: 'Sparschweine', type: 'savings', items: [['Notgroschen', 'fund'], ['Ferien', 'fund'], ['Steuern', 'fund']] },
   ];
 
+  /*
+   * Versionen mit Namen, die neueste zuerst. Bei jeder veröffentlichten Änderung
+   * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
+   */
+  const CHANGELOG = [
+    { v: '1.0.9', date: '2026-11-28', notes: ['Umbuchungen zwischen eigenen Konten lassen sich markieren. Sie zählen im Budget über ihren Posten, aber nicht bei Erhalten und Ausgegeben.', 'Die App merkt sich Umbuchungen pro Händler und erkennt Texte wie „Einzahlung auf eigenes Konto“ beim Import.'] },
+    { v: '1.0.8', date: '2026-11-28', notes: ['Bank-Import versteht DKB-Dateien: richtige Betragsspalte, Zahler bei Eingängen.', 'Der Verwendungszweck wird zur Notiz, ohne Kartenfloskeln und Referenznummern.', 'Kartennamen wie „Haircules.Coiffeur/Rheinfelden“ werden lesbar.'] },
+    { v: '1.0.7', date: '2026-11-28', notes: ['Versionen ohne Namen, nur mit Nummer.'] },
+    { v: '1.0.6', date: '2026-11-28', notes: ['Unter Optionen → Speicher zeigt „Was ist neu“ alle Neuerungen.', 'Nach einem Update zeigt die App einmal kurz an, welche Version neu läuft.'] },
+    { v: '1.0.5', date: '2026-11-28', notes: ['Empfänger in Grossbuchstaben werden beim Import lesbar geschrieben.', 'Benennst du eine importierte Buchung um, heisst der Händler auch bei künftigen Importen so.'] },
+    { v: '1.0.4', date: '2026-11-28', notes: ['Bank-Import versteht PostFinance-Dateien besser: Zahlungsart und Datum verschwinden aus dem Empfänger.', 'Vorgemerkte Zahlungen (Reservationen) warten auf den nächsten Import.'] },
+    { v: '1.0.3', date: '2026-11-28', notes: ['Mögliche doppelte Buchungen werden erkannt, die App fragt vor dem Eintragen nach.'] },
+    { v: '1.0.2', date: '2026-11-15', notes: ['Posten lassen sich per Ziehen in eine andere Gruppe verschieben.'] },
+    { v: '1.0.1', date: '2026-11-15', notes: ['Gruppen und Posten lassen sich per Ziehen neu ordnen, mit Maus und Finger.'] },
+    { v: '1.0.0', date: '2026-11-14', notes: ['Erste Web-App: Budget, Sparschweine, Bank-Import, Verschlüsselung mit App-Passwort, offline nutzbar.'] },
+  ];
+
   return {
-    /* APP_VERSION bei jeder veröffentlichten Änderung erhöhen, ebenso VERSION in sw.js */
-    APP_ID: 'nullpunkt', APP_VERSION: '1.0.2', DB_NAME: 'nullpunkt', SCHEMA_VERSION: 3,
+    APP_ID: 'nullpunkt', APP_VERSION: CHANGELOG[0].v, CHANGELOG,
+    DB_NAME: 'nullpunkt', SCHEMA_VERSION: 3,
     CURRENCIES, MAX_MINOR, TEMPLATE,
     BACKUP_REMINDER_DAYS: 30, BACKUP_SNOOZE_DAYS: 7,
   };
@@ -1283,7 +1313,14 @@ App.Budget = (() => {
     const typeOf = new Map(groups.map((g) => [g.id, g.type]));
     const items = itemsOfMonth(snap, mid);
     const planned = (type) => sum(items.filter((i) => typeOf.get(i.groupId) === type), (i) => i.plannedMinor);
-    const txs = txOfMonth(snap, mid);
+    const all = txOfMonth(snap, mid);
+    /*
+     * Umbuchungen zwischen eigenen Konten (transfer) sind weder verdient noch ausgegeben.
+     * Im Budget zählen sie über ihren Posten ganz normal, in den Auswertungen getrennt.
+     */
+    const txs = all.filter((t) => !t.transfer);
+    const transferIn = sum(all.filter((t) => t.transfer && t.type === 'income'), (t) => t.amountMinor);
+    const transferOut = sum(all.filter((t) => t.transfer && t.type === 'expense'), (t) => t.amountMinor);
     /* Buchungen ohne Posten zählen mit. Einzahlungen in Sparschweine werden getrennt gezählt. */
     const actual = (type) => sum(txs.filter((t) => t.type === type), (t) => t.amountMinor);
     const savingsIds = new Set(items.filter((i) => typeOf.get(i.groupId) === 'savings').map((i) => i.id));
@@ -1297,6 +1334,7 @@ App.Budget = (() => {
       incomeActual: actual('income'), expenseActual: actual('expense') - savingsActual, savingsActual,
       /* Aus Sparschweinen bezahlt: belastet das Monatsbudget nicht. */
       withdrawalActual: actual('withdrawal'),
+      transferIn, transferOut,
     };
   }
 
@@ -1542,7 +1580,12 @@ App.Importer = (() => {
     if (date < 0 || rate(date, parseDate) < 0.6) date = H.findIndex((_, i) => rate(i, parseDate) > 0.6);
     const debit = find(/belastung|^soll|debit|lastschrift|ausgang/);
     const credit = find(/gutschrift|^haben|credit|eingang/);
-    let amount = H.findIndex((x, i) => /betrag|amount|umsatz/.test(x) && !/saldo/.test(x) && i !== date);
+    /* „Betrag“ geht vor „Umsatz“, damit etwa „Umsatztyp“ nicht als Betrag gilt. */
+    let amount = -1;
+    for (const re of [/betrag/, /amount/, /umsatz/]) {
+      amount = H.findIndex((x, i) => re.test(x) && !/saldo|typ|art$|kontostand/.test(x) && i !== date);
+      if (amount >= 0) break;
+    }
     if (amount < 0) amount = H.findIndex((x, i) => i !== date && !/saldo|kontostand/.test(x) && rate(i, isNum) > 0.6);
     let text = find(/buchungstext|beschreibung|text|empf|auftraggeber|verwendungszweck|details|mitteilung|avis|merchant|description|zahlungsgrund/, [date]);
     if (text < 0) {
@@ -1554,8 +1597,11 @@ App.Importer = (() => {
       });
     }
     const text2 = H.findIndex((x, i) => i !== text && i !== date && /zahlungszweck|mitteilung|verwendungszweck|details|zusatz/.test(x));
+    /* Getrennte Spalten für Empfänger und Zahler: Bei Eingängen zählt der Zahler. */
+    const textIn = /empf|begünstig|payee|recipient/.test(H[text] || '')
+      ? H.findIndex((x, i) => i !== text && /zahlungspflichtig|auftraggeber|absender|zahler|payer/.test(x)) : -1;
     return {
-      date, text, text2,
+      date, text, text2, textIn,
       mode: debit >= 0 && credit >= 0 ? 'split' : 'single',
       amount, debit, credit, invert: false,
     };
@@ -1579,10 +1625,83 @@ App.Importer = (() => {
       .replace(/\s+/g, ' ').trim();
   }
 
-  /** Wendet die Zuordnung an. Zeilen ohne Datum oder Betrag (etwa Saldozeilen) werden übersprungen. */
+  /**
+   * Macht aus dem Buchungstext einen lesbaren Empfänger:
+   * „Google Pay Kauf/Dienstleistung vom 14.11.2026, Markthallen AG Basel“ → „Markthallen AG Basel“,
+   * „Lastschrift an Muster AG“ → „Muster AG“, „kkiosk 22558“ → „kkiosk“.
+   * Zahlungsart und Datum stehen schon in eigenen Feldern und würden sonst
+   * alle Kartenzahlungen wie denselben Händler aussehen lassen.
+   */
+  const TIDY = [
+    /^(?:google|apple|samsung|garmin|pf|swatch)\s*pay\b\s*[-:]?\s*/i,
+    /^twint\s+(?=kauf)/i,
+    /^(?:einkauf|kauf)\s*\/\s*dienstleistung\s*/i,
+    /^vom\s+\d{1,2}\.\d{1,2}\.\d{2,4}\s*,?\s*/i,
+    /^(?:lastschrift|überweisung|ueberweisung|zahlung|dauerauftrag|e-rechnung|(?:auslandzahlung|zahlung)\s*\((?:sepa|swift)\))\s+an\s+/i,
+    /^gutschrift\s+von\s+/i,
+    /^(?:sumup|sq|zettle)(?:\s*\*\s*|\s+)/i,
+    /^paypal\s*\*\s*/i,
+  ];
+  /* Zahlungsdienste mit langen Firmennamen, die eigentlich einen Shop meinen */
+  const ALIASES = [[/^paypal\b(?!\s*\*)/i, 'PayPal'], [/^(?:amazon\s+(?:payments|eu|europe|digital|media)|amzn)\b/i, 'Amazon']];
+  function tidy(text) {
+    let t = String(text || '').trim();
+    for (const [re, name] of ALIASES) if (re.test(t)) return name;
+    /* „Haircules.Coiffeur/Rheinfelden“, „BVA.ONLINE/61188007661“: Kartennamen ohne Leerzeichen */
+    if (!/\s/.test(t) && /[./]/.test(t)) t = t.replace(/\/\d+$/, '').replace(/[./]+/g, ' ').trim();
+    for (let pass = 0; pass < 3; pass++) TIDY.forEach((re) => { t = t.replace(re, ''); });
+    t = t.replace(/\s+vom\s+\d{1,2}\.\d{1,2}\.\d{2,4}\s*,?/i, '');
+    /* Filialnummern am Ende weg, solange ein Name übrig bleibt */
+    const noNum = t.replace(/(?:\s+\d+)+$/, '');
+    if (/[a-zäöü]{2}/i.test(noNum)) t = noNum;
+    t = t.replace(/\s+/g, ' ').trim();
+    return /[a-zäöü]{2}/i.test(t) ? t : String(text || '').trim();
+  }
+
+  /*
+   * Schreibweise glätten: „HIEBERS FRISCHE-CENTER“ → „Hiebers Frische-Center“.
+   * Nur Wörter ganz in Grossbuchstaben mit mindestens 4 Buchstaben und ohne Ziffern.
+   * Kürzel wie SBB, BVB oder AG bleiben gross, gemischte Schreibweisen bleiben unverändert.
+   */
+  const KEEP_UPPER = new Set(['IKEA', 'SWICA', 'GLKB', 'BCGE', 'BEKB', 'SUVA', 'NZZ']);
+  const FIXED_CASE = { GMBH: 'GmbH', MBH: 'mbH', AND: 'and', UND: 'und', DER: 'der', DIE: 'die', DAS: 'das' };
+  function prettyCase(text) {
+    return String(text || '').split(' ').map((word) => word.split(/([-/])/).map((part) => {
+      const letters = part.replace(/[^A-Za-zÀ-ÿ]/g, '');
+      if (FIXED_CASE[part.toUpperCase()] && part === part.toUpperCase()) return FIXED_CASE[part.toUpperCase()];
+      if (letters.length < 4 || /\d/.test(part) || letters !== letters.toUpperCase() || KEEP_UPPER.has(part)) return part;
+      return part.charAt(0) + part.slice(1).toLowerCase();
+    }).join('')).join(' ');
+  }
+
+  /**
+   * Verwendungszweck als kurze Notiz: Kartenfloskeln, Referenz- und Kartennummern fallen weg.
+   * Ein Fremdwährungsbetrag bleibt als „Fremdwährung: 31,00 CHF“ erhalten.
+   */
+  function purpose(text, name) {
+    let t = String(text || '');
+    const fx = t.match(/ursprungsbetrag in fremdwährung\s*([\d'.,]+\s*[A-Z]{3})/i);
+    t = t.replace(/\b(?:visa|mastercard|maestro|girocard|v pay)?\s*debit\w*umsatz\s+vom\s+\d{1,2}\.\d{1,2}\.\d{2,4}.*$/i, '')
+      .replace(/,?\s*ihr einkauf bei\b/gi, ' ');
+    t = sanitize(t).split(/\s+/).filter((w) => /[a-zäöü]{2}/i.test(w) && !/\d|\[(?:Nummer|Karte|IBAN)\]/.test(w)).join(' ')
+      .replace(/^[\s,;:/.-]+|[\s,;:/.-]+$/g, '');
+    if (!/[a-zäöü]{3}/i.test(t) || (name && merchantKey(t).split(' ')[0] === merchantKey(name).split(' ')[0])) t = '';
+    return [t.slice(0, 80), fx ? `Fremdwährung: ${fx[1]}` : ''].filter(Boolean).join(' · ');
+  }
+
+  /* Texte, die auf eine Umbuchung zwischen eigenen Konten hindeuten */
+  const OWN = /eigene[snm]? konto|kontoübertrag|kontouebertrag|übertrag (?:auf|von|an)|umbuchung|own account|eigenüberweisung/i;
+
+  /* Vorgemerkte Zahlungen (Reservationen) bucht die Bank später mit anderem Datum oder Text. */
+  const PENDING = /^(?:reservation|reservierung|vormerkung|vorgemerkt|pending|ausstehend|in bearbeitung)$/i;
+
+  /**
+   * Wendet die Zuordnung an. Zeilen ohne Datum oder Betrag (etwa Saldozeilen) werden übersprungen,
+   * vorgemerkte Zahlungen ebenfalls: Sie kommen mit dem nächsten Import als echte Buchung.
+   */
   function apply(rows, headerIdx, m) {
     const items = [];
-    let skipped = 0;
+    let skipped = 0, pending = 0;
     rows.slice(headerIdx + 1).forEach((r) => {
       const date = parseDate(r[m.date]);
       let amt = null;
@@ -1593,19 +1712,30 @@ App.Importer = (() => {
         amt = parseAmount(r[m.amount]);
         if (amt !== null && m.invert) amt = -amt;
       }
-      const rawText = cleanText([r[m.text], m.text2 >= 0 ? r[m.text2] : ''].filter(Boolean).join(', '));
+      const inCol = amt > 0 && m.textIn >= 0 && r[m.textIn] ? m.textIn : m.text;
+      const main = cleanText(r[inCol]), extra = m.text2 >= 0 ? cleanText(r[m.text2]) : '';
+      const rawText = cleanText([main, extra].filter(Boolean).join(', '));
       if (!date || !amt) { skipped++; return; }
-      /* rawText dient nur der Duplikat-Prüfung (als Prüfsumme), gespeichert wird text. */
-      items.push({ date, amountMinor: amt, text: sanitize(rawText) || 'Ohne Text', rawText });
+      if (r.some((c) => PENDING.test(c))) { pending++; return; }
+      /*
+       * rawText dient nur der Duplikat-Prüfung (als Prüfsumme). Gespeichert werden der
+       * bereinigte Empfänger und der Verwendungszweck als Notiz. Ist der Empfänger nur
+       * ein Fachwort wie „Lastschrift“, dient der Zusatztext als Empfänger.
+       */
+      const nice = (x) => sanitize(prettyCase(tidy(x)));
+      const useMain = main && merchantKey(tidy(main));
+      const text = (useMain ? nice(main) : nice(rawText)) || 'Ohne Text';
+      items.push({ date, amountMinor: amt, text, note: useMain && extra ? purpose(extra, text) : '', rawText, transfer: OWN.test(rawText) });
     });
-    return { items, skipped };
+    return { items, skipped, pending };
   }
 
   /** Erkennungsmerkmal einer Bankdatei, um die Zuordnung beim nächsten Mal wiederzuverwenden */
   const signature = (labels) => labels.map((x) => x.toLowerCase().trim()).join('|');
 
   /* Füllwörter in Buchungstexten, die nichts über den Händler sagen */
-  const NOISE = new Set(['einkauf', 'kauf', 'zahlung', 'kartenzahlung', 'debitkarte', 'debit', 'karte', 'twint', 'lastschrift', 'belastung', 'gutschrift', 'ebanking', 'banking', 'auftrag', 'dauerauftrag', 'pos', 'vom', 'am', 'in', 'bei', 'mastercard', 'visa', 'maestro', 'nr', 'ch', 'online', 'und', 'der', 'die', 'das', 'sepa', 'uberweisung', 'ueberweisung', 'zugunsten', 'giro', 'bancomat', 'kartennummer', 'card']);
+  const NOISE = new Set(['einkauf', 'kauf', 'zahlung', 'kartenzahlung', 'debitkarte', 'debit', 'karte', 'twint', 'lastschrift', 'belastung', 'gutschrift', 'ebanking', 'banking', 'auftrag', 'dauerauftrag', 'pos', 'vom', 'am', 'in', 'bei', 'mastercard', 'visa', 'maestro', 'nr', 'ch', 'online', 'und', 'der', 'die', 'das', 'sepa', 'uberweisung', 'ueberweisung', 'zugunsten', 'giro', 'bancomat', 'kartennummer', 'card',
+    'google', 'apple', 'samsung', 'pay', 'pf', 'sumup', 'dienstleistung', 'an', 'von', 'auf', 'auslandzahlung', 'ag', 'gmbh', 'sa']);
 
   /** Kurzer Schlüssel für einen Händler, z. B. „Kartenzahlung COOP-1234 Bern“ → „coop bern“ */
   function merchantKey(text) {
@@ -1638,7 +1768,7 @@ App.Importer = (() => {
     return lines.join('\r\n');
   }
 
-  return { decode, detectDelimiter, parseCsv, parseDate, parseAmount, detectHeader, headerLabels, guess, apply, signature, merchantKey, sanitize, sampleCsv };
+  return { decode, detectDelimiter, parseCsv, parseDate, parseAmount, detectHeader, headerLabels, guess, apply, tidy, prettyCase, signature, merchantKey, sanitize, sampleCsv };
 })();
 
 /* ==========================================================================
@@ -1927,11 +2057,22 @@ App.State = (() => {
     };
     /* Herkunft bleibt beim Bearbeiten erhalten: Bank-Import und wiederkehrende Vorlage. */
     if (prev && prev.importKey) tx.importKey = prev.importKey;
+    if (prev && prev.importKey) tx.srcKey = srcKeyOf(prev);
+    let renamedOthers = 0;
+    if (prev && prev.importKey && form.merchant && form.merchant !== prev.merchant) {
+      const r = renameOps(accountId, prev, form.merchant);
+      ops.push(...r.ops);
+      renamedOthers = r.others;
+    }
     if (prev && prev.recurringId) tx.recurringId = prev.recurringId;
+    /* Umbuchung: nur bei Einnahme oder Ausgabe. Ohne Angabe bleibt die bisherige Markierung. */
+    const transfer = form.transfer !== undefined ? !!form.transfer : !!(prev && prev.transfer);
+    if (transfer && form.type !== 'withdrawal') tx.transfer = true;
     if (form.repeat && !form.id && form.type !== 'withdrawal') {
       const tpl = {
         id: uid(), accountId, day: Number(form.date.slice(8, 10)), type: form.type, merchant: form.merchant || 'Wiederkehrende Buchung',
         amountMinor: form.amountMinor, lineId: form.lineSplits.length === 1 ? form.lineSplits[0].lineId : '', startYm: ym,
+        ...(tx.transfer ? { transfer: true } : {}),
       };
       tx.recurringId = tpl.id;
       s.settings = { ...s.settings, recurring: [...(s.settings.recurring || []), tpl] };
@@ -1940,22 +2081,59 @@ App.State = (() => {
     ops.push({ store: 'transactions', put: tx });
     /* Händler merken, damit der Bank-Import ihn künftig vorschlägt. */
     if (form.learn !== false && form.lineSplits.length === 1) {
-      const op = learnOp(accountId, form.merchant, form.lineSplits[0].lineId, form.type);
+      const op = learnOp(accountId, form.merchant, form.lineSplits[0].lineId, form.type, !!tx.transfer);
       if (op) ops.push(op);
     }
-    return commit(ops).then(() => tx);
+    return commit(ops).then(() => ({ ...tx, renamedOthers }));
   }
   const deleteTransaction = (id) => commit([{ store: 'transactions', del: id }]);
 
   /* ---- Lernende Regeln: Händler → Posten ---- */
   const rulesOf = (accountId) => ((s.settings.rules || {})[accountId]) || {};
 
+  /* ---- Gelernte Namen: Bankname → eigener Name ----
+     Benennst du eine importierte Buchung um, merkt sich Nullpunkt das unter dem
+     Schlüssel des Banknamens (srcKey) und benennt künftige Importe gleich. */
+  const namesOf = (accountId) => ((s.settings.names || {})[accountId]) || {};
+  const srcKeyOf = (t) => t.srcKey || Importer.merchantKey(t.merchant);
+  /** Eigener Name für einen Banknamen, sonst der Bankname */
+  const nameFor = (accountId, bankText) => namesOf(accountId)[Importer.merchantKey(bankText)] || bankText;
+
+  /**
+   * Umbenennen einer importierten Buchung: Namen merken, gleich benannte Importe
+   * mitziehen und eine Posten-Regel auf den neuen Namen übertragen.
+   * Liefert die Operationen und die Zahl der mitbenannten Buchungen.
+   */
+  function renameOps(accountId, prev, newName) {
+    const key = srcKeyOf(prev);
+    if (!key || !newName || newName === prev.merchant) return { ops: [], others: 0 };
+    const now = new Date().toISOString();
+    const ops = s.snap.transactions
+      .filter((t) => t.id !== prev.id && t.importKey && t.merchant === prev.merchant && srcKeyOf(t) === key)
+      .map((t) => ({ store: 'transactions', put: { ...t, merchant: newName, srcKey: key, updatedAt: now } }));
+    const others = ops.length;
+    const names = { ...(s.settings.names || {}) };
+    names[accountId] = { ...namesOf(accountId), [key]: newName.slice(0, 80) };
+    const rules = { ...(s.settings.rules || {}) };
+    const own = rulesOf(accountId), oldRule = own[Importer.merchantKey(prev.merchant)], newKey = Importer.merchantKey(newName);
+    if (oldRule && newKey && !own[newKey]) rules[accountId] = { ...own, [newKey]: oldRule };
+    s.settings = { ...s.settings, names, rules };
+    ops.push(Repo.settingsOp(s.settings));
+    return { ops, others };
+  }
+
+  function forgetNames() {
+    const names = { ...(s.settings.names || {}) };
+    delete names[s.snap.account.id];
+    return patchSettings({ names });
+  }
+
   /** Merkt sich, welchem Posten ein Händler zugeordnet wurde (als Einstellungs-Operation). */
-  function learnOp(accountId, merchant, lineId, type) {
+  function learnOp(accountId, merchant, lineId, type, transfer) {
     const key = Importer.merchantKey(merchant);
     if (!key || !lineId) return null;
     const rules = { ...(s.settings.rules || {}) };
-    rules[accountId] = { ...rulesOf(accountId), [key]: { lineId, type } };
+    rules[accountId] = { ...rulesOf(accountId), [key]: { lineId, type, ...(transfer ? { transfer: true } : {}) } };
     s.settings = { ...s.settings, rules };
     return Repo.settingsOp(s.settings);
   }
@@ -1972,7 +2150,7 @@ App.State = (() => {
     if (r.type === 'withdrawal' ? tx.type !== 'expense' : r.type !== tx.type) return null;
     const groups = new Map(Budget.groupsOf(s.snap, tx.monthId).map((g) => [g.id, g.type]));
     const item = Budget.itemsOfMonth(s.snap, tx.monthId).find((i) => i.lineId === r.lineId && Budget.fitsType(groups.get(i.groupId), r.type));
-    return item ? { lineId: r.lineId, type: r.type, name: item.name } : null;
+    return item ? { lineId: r.lineId, type: r.type, name: item.name, transfer: !!r.transfer } : null;
   }
 
   function forgetRules() {
@@ -1982,10 +2160,11 @@ App.State = (() => {
   }
 
   /** Ordnet eine Buchung einem Posten zu und lernt dabei den Händler. */
-  function assign(tx, lineId, type) {
+  function assign(tx, lineId, type, transfer) {
     return saveTransaction({
       id: tx.id, date: tx.date, type: type || tx.type, merchant: tx.merchant, note: tx.note,
       amountMinor: tx.amountMinor, lineSplits: [{ lineId, amountMinor: tx.amountMinor }],
+      transfer: transfer || undefined,
     });
   }
 
@@ -1996,7 +2175,9 @@ App.State = (() => {
       const groups = Budget.groupsOf(s.snap, tx.monthId);
       const types = new Map(groups.map((g) => [g.id, g.type]));
       const splits = Budget.resolveSplits([{ lineId: sug.lineId, amountMinor: tx.amountMinor }], Budget.itemsOfMonth(s.snap, tx.monthId), types, sug.type);
-      return { store: 'transactions', put: { ...tx, type: sug.type, splits, updatedAt: now } };
+      const put = { ...tx, type: sug.type, splits, updatedAt: now };
+      if (sug.transfer && sug.type !== 'withdrawal') put.transfer = true;
+      return { store: 'transactions', put };
     });
     return commit(ops);
   }
@@ -2056,7 +2237,7 @@ App.State = (() => {
       const month = Budget.monthOf(s.snap, ymOf(date));
       const types = new Map(Budget.groupsOf(s.snap, month.id).map((g) => [g.id, g.type]));
       const splits = tpl.lineId ? Budget.resolveSplits([{ lineId: tpl.lineId, amountMinor: tpl.amountMinor }], Budget.itemsOfMonth(s.snap, month.id), types, tpl.type) : [];
-      return { store: 'transactions', put: { id: uid(), accountId: tpl.accountId, monthId: month.id, date, type: tpl.type, merchant: tpl.merchant, note: '', amountMinor: tpl.amountMinor, splits, recurringId: tpl.id, createdAt: now, updatedAt: now } };
+      return { store: 'transactions', put: { id: uid(), accountId: tpl.accountId, monthId: month.id, date, type: tpl.type, merchant: tpl.merchant, note: '', amountMinor: tpl.amountMinor, splits, recurringId: tpl.id, ...(tpl.transfer ? { transfer: true } : {}), createdAt: now, updatedAt: now } };
     });
     return commit(ops);
   }
@@ -2067,14 +2248,39 @@ App.State = (() => {
   const saveImportProfile = (sig, mapping) => patchSettings({ importProfiles: { ...(s.settings.importProfiles || {}), [sig]: mapping } });
   const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
 
+  /* ---- Doppelte Buchungen erkennen ---- */
+  const DUP_DAYS = 3;
+
+  /** Ähnlicher Empfänger: gleicher Händler-Schlüssel oder gleiches erstes Wort. Fehlt ein Text, zählt nur der Betrag. */
+  function similarMerchant(a, b) {
+    const ka = Importer.merchantKey(a), kb = Importer.merchantKey(b);
+    if (!ka || !kb || ka === kb) return true;
+    return ka.split(' ')[0] === kb.split(' ')[0];
+  }
+
   /**
-   * Übernimmt Zeilen aus der Bankdatei.
-   * Doppelte (gleiches Datum, gleicher Betrag, gleicher Text) werden übersprungen.
-   * Monate, die wegen der Monatssperre noch nicht beginnen dürfen, warten.
-   * Eine bereits als wiederkehrend erfasste Buchung wird verknüpft statt verdoppelt.
+   * Mögliche Doppelte einer Buchung im aktiven Konto, die nächstgelegene zuerst.
+   * Gleiche Art und gleicher Betrag müssen es immer sein. Am selben Tag reicht das,
+   * bis drei Tage auseinander muss zusätzlich der Empfänger ähnlich sein,
+   * weil Karte und Bank das Datum oft um ein bis zwei Tage verschieben.
    */
-  async function importRows(rows) {
-    const acc = s.snap.account.id;
+  function findDuplicates({ date, type, amountMinor, merchant, excludeId }, pool = s.snap.transactions) {
+    return pool
+      .filter((t) => t.id !== excludeId && t.type === type && t.amountMinor === amountMinor)
+      .map((t) => ({ t, d: Math.abs(dayDiff(t.date, date)) }))
+      .filter(({ t, d }) => d === 0 || (d <= DUP_DAYS && similarMerchant(t.merchant, merchant)))
+      .sort((x, y) => x.d - y.d)
+      .map(({ t }) => t);
+  }
+
+  /**
+   * Erster Schritt des Bank-Imports: prüft die Zeilen, speichert noch nichts.
+   * Sicher Doppelte (gleiches Datum, gleicher Betrag, gleicher Text) fallen weg.
+   * Eine bereits als wiederkehrend erfasste Buchung wird verknüpft statt verdoppelt.
+   * Verdächtige Zeilen bekommen dupOf (schon erfasste Buchung) oder twin
+   * (steht mehrfach gleich in der Datei), damit die Ansicht nachfragen kann.
+   */
+  async function planImport(rows) {
     const first = [...s.snap.months].sort((a, b) => a.ym.localeCompare(b.ym))[0];
     const existing = new Set(s.snap.transactions.map((t) => t.importKey).filter(Boolean));
     const seen = new Map();
@@ -2088,38 +2294,65 @@ App.State = (() => {
       const key = await Crypto.sha256Hex(`${base}#${n}`);
       if (existing.has(key)) { dup++; continue; }
       if (first && ymOf(r.date) < first.ym) { tooOld++; continue; }
-      fresh.push({ ...r, key });
+      fresh.push({ date: r.date, text: nameFor(s.snap.account.id, r.text), note: r.note || '', transfer: !!r.transfer, srcKey: Importer.merchantKey(r.text), amountMinor: r.amountMinor, key, twin: n > 1,
+        type: r.amountMinor > 0 ? 'income' : 'expense', amt: Math.abs(r.amountMinor) });
+    }
+    /* Jede vorhandene Buchung darf nur einer Zeile zugeordnet werden. */
+    const claimed = new Set();
+    for (const r of fresh) {
+      const rec = s.snap.transactions.find((t) => t.recurringId && !t.importKey && !claimed.has(t.id)
+        && t.type === r.type && t.amountMinor === r.amt && ymOf(t.date) === ymOf(r.date) && Math.abs(dayDiff(t.date, r.date)) <= 5);
+      if (rec) { claimed.add(rec.id); r.recId = rec.id; r.twin = false; continue; }
+      const pool = s.snap.transactions.filter((t) => !claimed.has(t.id));
+      const match = findDuplicates({ date: r.date, type: r.type, amountMinor: r.amt, merchant: r.text }, pool)[0];
+      if (match) { claimed.add(match.id); r.dupOf = match.id; }
+    }
+    return { fresh, dup, tooOld, suspects: fresh.filter((r) => r.dupOf || r.twin) };
+  }
+
+  /**
+   * Zweiter Schritt: übernimmt die geprüften Zeilen.
+   * keep enthält die Schlüssel verdächtiger Zeilen, die trotzdem neu dazukommen sollen.
+   * Eine übersprungene Zeile mit dupOf wird mit der vorhandenen Buchung zusammengeführt,
+   * damit derselbe Bankeintrag beim nächsten Import nicht wieder auftaucht.
+   * Monate, die wegen der Monatssperre noch nicht beginnen dürfen, warten.
+   */
+  async function importRows(plan, keep = new Set()) {
+    if (Array.isArray(plan)) plan = await planImport(plan);
+    const acc = s.snap.account.id;
+    const now = new Date().toISOString();
+    const ops = [];
+    let merged = 0, skipped = 0, linked = 0;
+    const todo = [];
+    for (const r of plan.fresh) {
+      const asked = r.dupOf || r.twin;
+      if (r.recId || (asked && !keep.has(r.key))) {
+        const t = s.snap.transactions.find((x) => x.id === (r.recId || r.dupOf));
+        if (t && !t.importKey) {
+          ops.push({ store: 'transactions', put: { ...t, importKey: r.key, ...(r.recId ? { date: r.date } : {}), updatedAt: now } });
+          if (r.recId) linked++; else merged++;
+        } else skipped++;
+        continue;
+      }
+      todo.push(r);
     }
     const blocked = new Set();
-    for (const ym of [...new Set(fresh.map((r) => ymOf(r.date)))].sort()) {
+    for (const ym of [...new Set(todo.map((r) => ymOf(r.date)))].sort()) {
       if (Budget.monthOf(s.snap, ym)) continue;
       if (blocked.size || !Budget.startCheck(s.snap, ym).ok) { blocked.add(ym); continue; }
       await commit(monthOps(buildMonth(ym, 'copy')));
     }
-    const now = new Date().toISOString();
-    const ops = [];
-    const used = new Set();
-    let added = 0, linked = 0, waiting = 0;
-    for (const r of fresh) {
+    let added = 0, waiting = 0;
+    for (const r of todo) {
       const ym = ymOf(r.date);
       if (blocked.has(ym)) { waiting++; continue; }
       const month = Budget.monthOf(s.snap, ym);
-      const type = r.amountMinor > 0 ? 'income' : 'expense';
-      const amt = Math.abs(r.amountMinor);
-      const rec = s.snap.transactions.find((t) => t.monthId === month.id && t.recurringId && !t.importKey && !used.has(t.id)
-        && t.type === type && t.amountMinor === amt && Math.abs(dayDiff(t.date, r.date)) <= 5);
-      if (rec) {
-        used.add(rec.id);
-        ops.push({ store: 'transactions', put: { ...rec, importKey: r.key, date: r.date, updatedAt: now } });
-        linked++;
-        continue;
-      }
-      ops.push({ store: 'transactions', put: { id: uid(), accountId: acc, monthId: month.id, date: r.date, type, merchant: r.text.slice(0, 80), note: '', amountMinor: amt, splits: [], importKey: r.key, createdAt: now, updatedAt: now } });
+      ops.push({ store: 'transactions', put: { id: uid(), accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transfer ? { transfer: true } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
       added++;
     }
     ops.push(Repo.settingsOp({ ...s.settings, lastImportAt: { ...(s.settings.lastImportAt || {}), [acc]: now } }));
     await commit(ops);
-    return { added, dup, linked, waiting, tooOld, waitingMonths: [...blocked] };
+    return { added, dup: plan.dup, linked, merged, skipped, waiting, tooOld: plan.tooOld, waitingMonths: [...blocked] };
   }
 
 
@@ -2127,8 +2360,8 @@ App.State = (() => {
     s, subscribe, notify, refresh, clear, patchSettings, createAccount, renameAccount, switchAccount, deleteAccount,
     createMonth, saveMonthNote, setPlanned, reorder, moveItemTo, addGroup, addPiggy, updateGroup, addItem, updateItem, moveItem, moveGroup,
     txUsing, deleteItem, deleteGroup, saveTransaction, deleteTransaction,
-    suggestFor, forgetRules, assign, assignMany, moveBudget, restToPiggy,
-    recurringOf, dueRecurring, confirmRecurring, deleteRecurring, saveImportProfile, importRows,
+    suggestFor, forgetRules, forgetNames, assign, assignMany, moveBudget, restToPiggy,
+    recurringOf, dueRecurring, confirmRecurring, deleteRecurring, saveImportProfile, planImport, importRows, findDuplicates,
   };
 })();
 
@@ -2172,15 +2405,21 @@ App.Backup = (() => {
     const rules = {};
     if (isObj(sv.rules)) Object.entries(sv.rules).forEach(([acc, map]) => {
       if (!accounts.has(acc) || !isObj(map)) return;
-      rules[acc] = Object.fromEntries(Object.entries(map).filter(([, r]) => isObj(r) && isStr(r.lineId) && ['income', 'expense', 'withdrawal'].includes(r.type)).map(([k, r]) => [k, { lineId: r.lineId, type: r.type }]));
+      rules[acc] = Object.fromEntries(Object.entries(map).filter(([, r]) => isObj(r) && isStr(r.lineId) && ['income', 'expense', 'withdrawal'].includes(r.type)).map(([k, r]) => [k, { lineId: r.lineId, type: r.type, ...(r.transfer === true ? { transfer: true } : {}) }]));
     });
     out.rules = rules;
+    const names = {};
+    if (isObj(sv.names)) Object.entries(sv.names).forEach(([acc, map]) => {
+      if (!accounts.has(acc) || !isObj(map)) return;
+      names[acc] = Object.fromEntries(Object.entries(map).filter(([k, v]) => isStr(k) && isStr(v) && v.trim()).map(([k, v]) => [k.slice(0, 80), v.slice(0, 80)]));
+    });
+    out.names = names;
     out.recurring = Array.isArray(sv.recurring) ? sv.recurring.filter((r) => isObj(r) && accounts.has(r.accountId) && isStr(r.id)
       && Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 && ['income', 'expense'].includes(r.type)
       && Number.isSafeInteger(r.amountMinor) && r.amountMinor > 0 && isStr(r.merchant) && isStr(r.lineId))
-      .map((r) => ({ id: r.id, accountId: r.accountId, day: r.day, type: r.type, merchant: r.merchant, amountMinor: r.amountMinor, lineId: r.lineId, startYm: isStr(r.startYm) ? r.startYm : '' })) : [];
+      .map((r) => ({ id: r.id, accountId: r.accountId, day: r.day, type: r.type, merchant: r.merchant, amountMinor: r.amountMinor, lineId: r.lineId, startYm: isStr(r.startYm) ? r.startYm : '', ...(r.transfer === true ? { transfer: true } : {}) })) : [];
     out.importProfiles = isObj(sv.importProfiles) ? Object.fromEntries(Object.entries(sv.importProfiles).filter(([, m]) => isObj(m)
-      && ['date', 'text', 'text2', 'amount', 'debit', 'credit', 'header'].every((k) => m[k] === undefined || Number.isInteger(m[k])))) : {};
+      && ['date', 'text', 'text2', 'textIn', 'amount', 'debit', 'credit', 'header'].every((k) => m[k] === undefined || Number.isInteger(m[k])))) : {};
     out.lastImportAt = isObj(sv.lastImportAt) ? Object.fromEntries(Object.entries(sv.lastImportAt).filter(([k, v]) => accounts.has(k) && isStr(v))) : {};
     out.celebrated = isObj(sv.celebrated) ? Object.fromEntries(Object.entries(sv.celebrated).filter(([, v]) => Number.isInteger(v))) : {};
     const rm = isObj(sv.reminder) ? sv.reminder : {};
@@ -2283,6 +2522,8 @@ App.Backup = (() => {
         ...pick(r, ['id', 'accountId', 'monthId', 'date', 'type', 'merchant', 'note', 'amountMinor', 'createdAt', 'updatedAt']),
         ...(isStr(r.importKey) ? { importKey: r.importKey } : {}),
         ...(isStr(r.recurringId) ? { recurringId: r.recurringId } : {}),
+        ...(isStr(r.srcKey) ? { srcKey: r.srcKey.slice(0, 80) } : {}),
+        ...(r.transfer === true && r.type !== 'withdrawal' ? { transfer: true } : {}),
         splits: r.splits.map((s) => pick(s, ['itemId', 'amountMinor'])),
       })),
       meta: [
@@ -2878,6 +3119,34 @@ App.Views = (() => {
     toast('Speichern fehlgeschlagen. Prüfe den freien Speicher des Geräts.', true);
   });
 
+  /* ---- Gemeinsam: Rückfrage bei möglichen Doppelten ---- */
+  const shortDate = (d) => d.split('-').reverse().join('.');
+  const typeWord = (t) => (t === 'income' ? 'Einnahme' : t === 'withdrawal' ? 'Entnahme' : 'Ausgabe');
+
+  /** Eine Zeile „12.11.2026 · Coop · CHF 45.80“ für bereits erfasste Buchungen */
+  const dupRow = (t) => h('div', { class: 'dup-row' },
+    h('span', { class: 'small soft num' }, shortDate(t.date)),
+    h('span', { class: 'preview-text' }, t.merchant || 'Ohne Bezeichnung'),
+    h('span', { class: `num${t.type === 'income' ? ' plus' : ''}` }, `${t.type === 'income' ? '+' : '−'}${fmt(t.amountMinor)}`));
+
+  /**
+   * Fragt nach, wenn es schon ähnliche Buchungen gibt. true heisst: trotzdem speichern.
+   * Ohne Treffer kommt keine Rückfrage, damit das Erfassen schnell bleibt.
+   */
+  async function askIfDuplicate(entry, label) {
+    const found = State.findDuplicates(entry);
+    if (!found.length) return true;
+    const one = found.length === 1;
+    return UI.confirm({
+      title: 'Doppelte Buchung?',
+      action: 'Trotzdem erfassen',
+      text: h('span', { class: 'dup-ask' },
+        h('span', {}, `${label || `Diese ${typeWord(entry.type)}`} über ${fmt(entry.amountMinor)} sieht aus wie ${one ? 'eine Buchung, die' : `${found.length} Buchungen, die`} schon erfasst ${one ? 'ist' : 'sind'}:`),
+        h('span', { class: 'dup-list' }, found.slice(0, 3).map(dupRow)),
+        h('span', {}, 'Soll sie wirklich zusätzlich eingetragen werden?')),
+    });
+  }
+
   /* ---- Gemeinsam: Monatswähler ---- */
   function monthNav() {
     const go = (d) => { S.ym = Utils.addMonths(S.ym, d); State.notify(); window.scrollTo(0, 0); };
@@ -3403,6 +3672,11 @@ App.Views = (() => {
       const merchant = h('input', { class: 'input', id: 't-merchant', value: tx ? tx.merchant : '', maxlength: 80, autocomplete: 'off' });
       const note = h('input', { class: 'input', id: 't-note', value: tx ? tx.note : '', maxlength: 200, autocomplete: 'off' });
       const repeat = h('input', { type: 'checkbox', id: 't-repeat', style: 'width:1.25rem;height:1.25rem' });
+      const transfer = h('input', { type: 'checkbox', id: 't-transfer', checked: !!(tx ? tx.transfer : preset.transfer), style: 'width:1.25rem;height:1.25rem' });
+      const transferRow = h('div', { class: 'field' },
+        h('label', { class: 'check-row' }, transfer, 'Umbuchung zwischen eigenen Konten'),
+        h('span', { class: 'small soft' }, 'Wähle trotzdem einen Posten, damit das Budget stimmt. In Erhalten und Ausgegeben zählt sie nicht mit.'));
+      transferRow.hidden = st.type === 'withdrawal';
       const err = h('p', { class: 'error', id: 't-err', role: 'alert' });
       const hint = h('p', { class: 'small soft' });
       const host = h('div', {});
@@ -3507,6 +3781,7 @@ App.Views = (() => {
           /* Eine Entnahme kommt immer aus genau einem Sparschwein. */
           if (value === 'withdrawal' && st.split) { st.split = false; st.rows = [st.rows[0]]; }
           merchantLabel.textContent = value === 'withdrawal' ? 'Wofür' : 'Empfänger oder Zweck';
+          transferRow.hidden = value === 'withdrawal';
           refreshPicker();
         },
       }), h('span', {}, text));
@@ -3545,21 +3820,29 @@ App.Views = (() => {
             lineSplits = [{ lineId: st.rows[0].lineId, amountMinor: a }];
           }
 
-          await guard(State.saveTransaction({
+          /* Doppelte nur prüfen, wenn neu oder wenn Betrag, Datum oder Art geändert wurden. */
+          const changed = isNew || tx.amountMinor !== a || tx.date !== date.value || tx.type !== st.type;
+          if (changed && !(await askIfDuplicate({ date: date.value, type: st.type, amountMinor: a, merchant: merchant.value.trim(), excludeId: tx ? tx.id : null }))) return;
+
+          const saved = await guard(State.saveTransaction({
             id: tx ? tx.id : null, date: date.value, type: st.type,
             merchant: merchant.value.trim(), note: note.value.trim(), amountMinor: a, lineSplits,
             repeat: repeat.checked && !isWithdrawal(),
+            transfer: transfer.checked && !isWithdrawal(),
           }));
           close();
-          toast(isNew ? (isWithdrawal() ? 'Entnahme erfasst' : 'Buchung erfasst') : 'Änderungen gespeichert');
+          const more = saved && saved.renamedOthers;
+          toast(isNew ? (isWithdrawal() ? 'Entnahme erfasst' : 'Buchung erfasst') : more ? `Gespeichert, ${more === 1 ? '1 weitere Buchung' : `${more} weitere Buchungen`} umbenannt` : 'Änderungen gespeichert');
         },
       },
       h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Art der Buchung' }, typeRadio('expense', 'Ausgabe'), typeRadio('income', 'Einnahme'), typeRadio('withdrawal', 'Entnahme')),
       h('div', { class: 'field' }, h('label', { for: 't-amount' }, 'Betrag'), h('div', { class: 'affix' }, amount, h('span', {}, c === 'CHF' ? 'CHF' : '€'))),
       h('div', { class: 'field' }, h('label', { for: 't-date' }, 'Datum'), date),
-      h('div', { class: 'field' }, merchantLabel, merchant),
+      h('div', { class: 'field' }, merchantLabel, merchant,
+        tx && tx.importKey && h('span', { class: 'small soft' }, 'Ein neuer Name gilt auch für künftige Importe dieses Händlers.')),
       host, hint,
       h('div', { class: 'field' }, h('label', { for: 't-note' }, 'Notiz'), note),
+      transferRow,
       isNew && h('label', { class: 'check-row' }, repeat, 'Jeden Monat am gleichen Tag wiederholen'),
       err,
       h('button', { class: 'btn btn-primary btn-wide' }, isNew ? (st.type === 'withdrawal' ? 'Entnahme erfassen' : 'Buchung erfassen') : 'Änderungen speichern'),
@@ -3599,7 +3882,7 @@ App.Views = (() => {
       list.map((t) => {
         const names = t.splits.map((s) => (itemsById.get(s.itemId) || {}).name).filter(Boolean);
         const where = t.type === 'withdrawal' ? `Aus Sparschwein ${names.join(', ')}` : names.join(', ');
-        const sub = [where, t.note].filter(Boolean).join(': ');
+        const sub = [t.transfer ? `Umbuchung${where ? ` · ${where}` : ''}` : where, t.note].filter(Boolean).join(': ');
         return h('button', { type: 'button', class: 'tx', onclick: () => txSheet(t) },
           h('span', { class: 'tx-main' },
             h('span', { class: 'tx-title' }, t.merchant || 'Ohne Bezeichnung'),
@@ -3630,7 +3913,7 @@ App.Views = (() => {
     const sum = Budget.summary(S.snap, month.id);
     const actuals = Budget.actualsByItem(S.snap, month.id);
     const expenseGroups = Budget.groupsOf(S.snap, month.id).filter((g) => g.type === 'expense');
-    const net = sum.incomeActual - sum.expenseActual - sum.savingsActual;
+    const net = sum.incomeActual + sum.transferIn - sum.expenseActual - sum.savingsActual - sum.transferOut;
     const stat = (t, v, cls) => h('div', {}, h('span', { class: 'soft small' }, t), h('span', { class: `v num${cls || ''}` }, v));
 
     const groupRows = expenseGroups.map((g) => {
@@ -3663,6 +3946,8 @@ App.Views = (() => {
         stat('Ausgegeben', fmt(sum.expenseActual)),
         stat('Eingezahlt', fmt(sum.savingsActual)),
         sum.withdrawalActual > 0 && stat('Aus Sparschweinen bezahlt', fmt(sum.withdrawalActual)),
+        sum.transferIn > 0 && stat('Von eigenen Konten', fmt(sum.transferIn)),
+        sum.transferOut > 0 && stat('An eigene Konten', fmt(sum.transferOut)),
         stat('Differenz', fmt(net), net < 0 ? ' neg' : '')),
       funds.length > 0 && h('section', { class: 'section' }, h('h2', {}, 'Sparschweine'),
         funds.map((f) => piggyBlock(f, actuals, true))),
@@ -3822,17 +4107,42 @@ App.Views = (() => {
           'Konfetti, Animationen und Vibration')),
       h('section', { class: 'section' }, h('h2', {}, 'Speicher'),
         h('div', { class: 'set-row' }, h('div', {}, 'Ablage auf diesem Gerät'), storageRow()),
-        h('div', { class: 'set-row' }, h('div', {}, `Version ${Config.APP_VERSION}`),
-          h('span', { class: 'soft small' }, navigator.serviceWorker && navigator.serviceWorker.controller ? 'Offline verfügbar' : 'Nur mit Internet geladen')),
+        h('div', { class: 'set-row' },
+          h('div', {}, h('div', {}, `Version ${Config.APP_VERSION}`),
+            h('div', { class: 'soft small' }, navigator.serviceWorker && navigator.serviceWorker.controller ? 'Offline verfügbar' : 'Nur mit Internet geladen')),
+          h('button', { type: 'button', class: 'btn btn-quiet', onclick: changelogSheet }, 'Was ist neu')),
         h('p', { class: 'small soft', style: 'margin-top:.5rem' }, 'Nullpunkt sendet nichts an einen Server. Die Daten gehören zu diesem Browser und dieser Adresse.'),
         fileMode && h('p', { class: 'small', style: 'margin-top:.5rem' }, 'Du nutzt die Datei direkt vom Gerät. Verschiebst du sie, findet der Browser die Daten womöglich nicht mehr. Sichere deshalb regelmässig ein Backup.')),
       homeSettings(),
     ];
   }
 
+  /* ---- Versionen und Neuerungen ---- */
+  function changelogSheet() {
+    sheet('Was ist neu', (close) => h('div', { class: 'form' },
+      h('ol', { class: 'versions' }, Config.CHANGELOG.map((e) => h('li', {},
+        h('div', { class: 'version-head' },
+          h('b', { class: 'num' }, `Version ${e.v}`),
+          h('span', { class: 'small soft' }, Utils.dateLabel(e.date))),
+        h('ul', { class: 'small' }, e.notes.map((n) => h('li', {}, n)))))),
+      h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: close }, 'Schliessen')));
+  }
+
+  /**
+   * Nach einem Update einmal kurz zeigen, welche Version jetzt läuft.
+   * Bei einer neuen Einrichtung ohne Konten wird die Version nur still gemerkt.
+   */
+  async function announceVersion() {
+    if (S.settings.seenVersion === Config.APP_VERSION) return;
+    const updated = S.accounts.length > 0;
+    await guard(State.patchSettings({ seenVersion: Config.APP_VERSION }));
+    if (updated) toast(`Neu: Version ${Config.APP_VERSION}. Mehr unter Optionen.`);
+  }
+
   /* ---- Einstellungen: neue Bereiche ---- */
   function importSettings() {
     const n = Object.keys((S.settings.rules || {})[S.snap.account.id] || {}).length;
+    const nn = Object.keys((S.settings.names || {})[S.snap.account.id] || {}).length;
     const last = (S.settings.lastImportAt || {})[S.snap.account.id];
     return h('section', { class: 'section' }, h('h2', {}, 'Bank-Import'),
       h('p', { class: 'lead' }, 'Lade die CSV-Datei aus deinem E-Banking. Nullpunkt merkt sich die Spalten deiner Bank und lernt, welcher Händler zu welchem Posten gehört.'),
@@ -3845,6 +4155,15 @@ App.Views = (() => {
           onclick: async () => {
             const ok = await confirm({ title: 'Gelernte Händler vergessen?', danger: true, action: 'Vergessen', text: 'Der Posteingang schlägt danach keine Posten mehr vor, bis du wieder zuordnest.' });
             if (ok) guard(State.forgetRules());
+          },
+        }, 'Vergessen')),
+      h('div', { class: 'set-row' },
+        h('div', {}, h('div', {}, 'Eigene Namen'), h('div', { class: 'small soft' }, nn === 0 ? 'Benenne eine importierte Buchung um, dann heisst der Händler künftig so.' : nn === 1 ? '1 umbenannter Händler' : `${nn} umbenannte Händler`)),
+        nn > 0 && h('button', {
+          type: 'button', class: 'btn btn-quiet',
+          onclick: async () => {
+            const ok = await confirm({ title: 'Eigene Namen vergessen?', danger: true, action: 'Vergessen', text: 'Bereits erfasste Buchungen behalten ihren Namen. Neue Importe heissen wieder wie bei der Bank.' });
+            if (ok) guard(State.forgetNames());
           },
         }, 'Vergessen')));
   }
@@ -4029,7 +4348,8 @@ App.Views = (() => {
           h('dl', { class: 'facts' },
             row('Erhalten', fmt(sum.incomeActual)),
             row('Ausgegeben', fmt(sum.expenseActual)),
-            row('In Sparschweine', fmt(sum.savingsActual))),
+            row('In Sparschweine', fmt(sum.savingsActual)),
+            (sum.transferIn || sum.transferOut) > 0 && row('Umgebucht', `+${fmt(sum.transferIn)} / −${fmt(sum.transferOut)}`)),
           motivationCard(),
           nextExists
             ? h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: () => { S.ym = nextYm; close(); location.hash = '#/budget'; State.notify(); } }, `Zu ${nextName}`)
@@ -4100,7 +4420,7 @@ App.Views = (() => {
       const sug = State.suggestFor(tx);
       const withSug = all.map((t) => [t, State.suggestFor(t)]).filter(([, sg]) => sg);
       const ym = Utils.ymOf(tx.date);
-      const pick = (lineId, type) => guard(State.assign(tx, lineId, type)).then(() => Fun.vibrate(12));
+      const pick = (lineId, type) => guard(State.assign(tx, lineId, type, type === sug?.type && lineId === sug?.lineId && sug.transfer)).then(() => Fun.vibrate(12));
       const chip = (lineId, name, type, extra) => h('button', { type: 'button', class: `chip${extra || ''}`, onclick: () => pick(lineId, type) }, name);
       const groups = Budget.pickerGroups(S.snap, ym, tx.type);
       const piggies = tx.type === 'expense' ? Budget.pickerGroups(S.snap, ym, 'withdrawal').flatMap((g) => g.items) : [];
@@ -4110,7 +4430,7 @@ App.Views = (() => {
           h('span', { class: 'inbox-count' }, h('b', { class: 'num' }, String(all.length)), all.length === 1 ? ' Zahlung ohne Posten' : ' Zahlungen ohne Posten'),
           withSug.length > 1 && h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => guard(State.assignMany(withSug)).then(() => { Fun.vibrate([12, 30, 12]); toast(`${withSug.length} Vorschläge übernommen`); }) }, `Alle ${withSug.length} Vorschläge übernehmen`)),
         h('article', { class: `inbox-card${enter ? ' enter' : ''}` },
-          h('div', { class: 'inbox-meta small soft' }, Utils.dayLabel(tx.date), tx.importKey ? ', aus dem Bank-Import' : ''),
+          h('div', { class: 'inbox-meta small soft' }, Utils.dayLabel(tx.date), tx.importKey ? ', aus dem Bank-Import' : '', tx.transfer ? ', Umbuchung' : ''),
           h('div', { class: `inbox-amount num${tx.type === 'income' ? ' plus' : ''}` }, `${tx.type === 'income' ? '+' : '−'}${fmt(tx.amountMinor)}`),
           h('div', { class: 'inbox-merchant' }, tx.merchant || 'Ohne Bezeichnung')),
         sug && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Vorschlag'),
@@ -4127,7 +4447,7 @@ App.Views = (() => {
 
   /* ---- Bank-Import ---- */
   function importSheet() {
-    const st = { phase: 'pick', name: '', rows: [], delim: ';', header: 0, map: null, known: false, result: null };
+    const st = { phase: 'pick', name: '', rows: [], delim: ';', header: 0, map: null, known: false, plan: null, keep: new Set(), pending: 0, result: null };
     sheet('Bankdaten importieren', (close) => {
       const host = h('div', {});
       const err = h('p', { class: 'error', role: 'alert' });
@@ -4145,6 +4465,7 @@ App.Views = (() => {
         st.known = !!profile;
         st.map = profile ? { ...profile } : Importer.guess(st.rows, st.header);
         if (profile && Number.isInteger(profile.header)) st.header = profile.header;
+        if (!Number.isInteger(st.map.textIn)) st.map.textIn = -1;
         st.phase = 'map';
         draw();
       }
@@ -4192,12 +4513,13 @@ App.Views = (() => {
           h('div', { class: 'field' }, h('label', { for: 'imp-header' }, 'Kopfzeile'), headSel),
           colSel('date', 'Datum'),
           colSel('text', 'Text'),
-          colSel('text2', 'Zusatztext', true),
+          colSel('text2', 'Zusatztext (wird zur Notiz)', true),
+          colSel('textIn', 'Absender bei Eingängen', true),
           h('fieldset', {}, h('legend', {}, 'Betrag'), h('div', { class: 'segment' }, modeRadio('single', 'Eine Spalte'), modeRadio('split', 'Belastung und Gutschrift'))),
           st.map.mode === 'split'
             ? [colSel('debit', 'Belastung (Ausgaben)'), colSel('credit', 'Gutschrift (Einnahmen)')]
             : [colSel('amount', 'Betrag'), h('label', { class: 'check-row' }, invert, 'Vorzeichen umkehren (Ausgaben stehen positiv in der Datei)')],
-          h('div', { class: 'field' }, h('span', { class: 'label' }, `Vorschau: ${res.items.length} Zahlungen${res.skipped ? `, ${res.skipped} Zeilen übersprungen` : ''}`),
+          h('div', { class: 'field' }, h('span', { class: 'label' }, `Vorschau: ${res.items.length} Zahlungen${res.pending ? `, ${res.pending} vorgemerkt` : ''}${res.skipped ? `, ${res.skipped} Zeilen übersprungen` : ''}`),
             h('div', { class: 'preview' }, res.items.slice(0, 6).map((r) => h('div', { class: 'preview-row' },
               h('span', { class: 'small soft num' }, r.date.split('-').reverse().join('.')),
               h('span', { class: 'preview-text' }, r.text),
@@ -4209,9 +4531,17 @@ App.Views = (() => {
               e.target.disabled = true;
               try {
                 await State.saveImportProfile(await App.Crypto.sha256Hex(Importer.signature(labels)), { ...st.map, header: st.header });
-                st.result = await State.importRows(res.items);
-                st.phase = 'done';
-                Fun.vibrate([15, 30, 15]);
+                st.pending = res.pending || 0;
+                st.plan = await State.planImport(res.items);
+                if (st.plan.suspects.length) {
+                  /* Steht eine Zeile mehrfach in der Datei, ist das meist echt (zweimal Kaffee). */
+                  st.keep = new Set(st.plan.suspects.filter((r) => !r.dupOf).map((r) => r.key));
+                  st.phase = 'review';
+                } else {
+                  st.result = await State.importRows(st.plan);
+                  st.phase = 'done';
+                  Fun.vibrate([15, 30, 15]);
+                }
               } catch (ex) {
                 console.error(ex && ex.name);
                 err.textContent = 'Der Import ist fehlgeschlagen. Prüfe den freien Speicher des Geräts.';
@@ -4223,6 +4553,50 @@ App.Views = (() => {
           h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { st.phase = 'pick'; draw(); } }, 'Andere Datei wählen'));
       }
 
+      /** Fragt bei jeder verdächtigen Zeile, ob sie wirklich dazukommen soll. */
+      function reviewView() {
+        const list = st.plan.suspects;
+        const byId = (id) => S.snap.transactions.find((t) => t.id === id);
+        const rowOf = (r) => {
+          const box = h('input', { type: 'checkbox', checked: st.keep.has(r.key), 'aria-label': `${r.text}, ${fmt(r.amt)} trotzdem importieren` });
+          box.addEventListener('change', () => { if (box.checked) st.keep.add(r.key); else st.keep.delete(r.key); draw(); });
+          const other = r.dupOf && byId(r.dupOf);
+          return h('div', { class: 'dup-card' },
+            h('div', { class: 'dup-row' },
+              h('span', { class: 'small soft num' }, shortDate(r.date)),
+              h('span', { class: 'preview-text' }, r.text),
+              h('span', { class: `num${r.type === 'income' ? ' plus' : ''}` }, `${r.type === 'income' ? '+' : '−'}${fmt(r.amt)}`)),
+            h('p', { class: 'small soft dup-why' }, other
+              ? [h('span', {}, 'Schon erfasst: '), h('b', {}, `${shortDate(other.date)}, ${other.merchant || 'Ohne Bezeichnung'}`)]
+              : 'Steht mehrmals gleich in der Datei.'),
+            h('label', { class: 'check-row' }, box, 'Trotzdem importieren'));
+        };
+        const kept = list.filter((r) => st.keep.has(r.key)).length;
+        const others = st.plan.fresh.filter((r) => !r.recId && !r.dupOf && !r.twin).length;
+        return h('div', { class: 'form' },
+          h('h3', {}, list.length === 1 ? 'Eine Zahlung ist vielleicht doppelt' : `${list.length} Zahlungen sind vielleicht doppelt`),
+          h('p', { class: 'small' }, `${list.length === 1 ? 'Diese Zahlung gleicht einer Buchung, die schon da ist.' : 'Diese Zahlungen gleichen Buchungen, die schon da sind.'} Ohne Haken wird nichts doppelt eingetragen: Die schon erfasste Buchung bekommt den Bankeintrag dazu und taucht beim nächsten Import nicht wieder auf.`),
+          h('div', { class: 'dup-cards' }, list.map(rowOf)),
+          err,
+          h('button', {
+            type: 'button', class: 'btn btn-primary btn-wide',
+            onclick: async (e) => {
+              e.target.disabled = true;
+              try {
+                st.result = await State.importRows(st.plan, st.keep);
+                st.phase = 'done';
+                Fun.vibrate([15, 30, 15]);
+              } catch (ex) {
+                console.error(ex && ex.name);
+                err.textContent = 'Der Import ist fehlgeschlagen. Prüfe den freien Speicher des Geräts.';
+                e.target.disabled = false;
+              }
+              draw();
+            },
+          }, `Import abschliessen (${others + kept} neu)`),
+          h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { st.phase = 'map'; draw(); } }, 'Zurück'));
+      }
+
       function doneView() {
         const r = st.result;
         const months = r.waitingMonths.map((ym) => Utils.monthLabel(ym)).join(', ');
@@ -4232,16 +4606,19 @@ App.Views = (() => {
           h('ul', { class: 'result-list' },
             line(r.added, r.added === 1 ? 'neue Zahlung im Posteingang' : 'neue Zahlungen im Posteingang'),
             line(r.linked, 'mit wiederkehrenden Buchungen verknüpft'),
+            line(r.merged, r.merged === 1 ? 'mit einer schon erfassten Buchung zusammengeführt' : 'mit schon erfassten Buchungen zusammengeführt'),
+            line(r.skipped, 'als doppelt übersprungen'),
             line(r.dup, 'waren schon vorhanden'),
             line(r.waiting, `warten, bis der Vormonat abgeschlossen ist (${months})`),
-            line(r.tooOld, 'liegen vor dem ersten Monat dieses Kontos')),
+            line(r.tooOld, 'liegen vor dem ersten Monat dieses Kontos'),
+            line(st.pending, st.pending === 1 ? 'ist bei der Bank erst vorgemerkt und kommt mit dem nächsten Import' : 'sind bei der Bank erst vorgemerkt und kommen mit dem nächsten Import')),
           r.added > 0
             ? h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: () => { close(); inboxSheet(); } }, 'Jetzt zuordnen')
             : h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: close }, 'Fertig'));
       }
 
       function draw() {
-        host.replaceChildren(st.phase === 'pick' ? pickView() : st.phase === 'map' ? mapView() : doneView());
+        host.replaceChildren(st.phase === 'pick' ? pickView() : st.phase === 'map' ? mapView() : st.phase === 'review' ? reviewView() : doneView());
       }
       draw();
       return host;
@@ -4257,12 +4634,22 @@ App.Views = (() => {
           h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: close }, 'Fertig'));
       }
       const nameOf = (lineId) => (S.snap.items.find((i) => i.lineId === lineId) || {}).name;
+      /* Wurde die Zahlung schon von Hand erfasst, wird vor dem Bestätigen nachgefragt. */
+      const confirmDue = async (list) => {
+        const ok = [];
+        for (const d of list) {
+          if (await askIfDuplicate({ date: d.date, type: d.tpl.type, amountMinor: d.tpl.amountMinor, merchant: d.tpl.merchant }, `„${d.tpl.merchant}“`)) ok.push(d);
+        }
+        if (!ok.length) return;
+        await guard(State.confirmRecurring(ok));
+        Fun.vibrate(ok.length > 1 ? [12, 30, 12] : 12);
+      };
       return h('div', { class: 'form' },
         h('p', { class: 'small soft' }, 'Kommt die Zahlung später auch mit dem Bank-Import, wird sie automatisch verknüpft statt doppelt gezählt.'),
         h('div', { class: 'move-list' }, due.map((d) => h('div', { class: 'move-row' },
           h('div', { class: 'move-text' }, h('span', {}, d.tpl.merchant), h('span', { class: 'small soft' }, `${Utils.dayLabel(d.date)}${nameOf(d.tpl.lineId) ? `, ${nameOf(d.tpl.lineId)}` : ''}, ${d.tpl.type === 'income' ? '+' : '−'}${fmt(d.tpl.amountMinor)}`)),
-          h('button', { type: 'button', class: 'btn', onclick: () => guard(State.confirmRecurring([d])).then(() => Fun.vibrate(12)) }, 'Bestätigen')))),
-        due.length > 1 && h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: () => guard(State.confirmRecurring(due)).then(() => Fun.vibrate([12, 30, 12])) }, `Alle ${due.length} bestätigen`));
+          h('button', { type: 'button', class: 'btn', onclick: () => confirmDue([d]) }, 'Bestätigen')))),
+        due.length > 1 && h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: () => confirmDue(due) }, `Alle ${due.length} bestätigen`));
     });
   }
 
@@ -4353,6 +4740,7 @@ App.Views = (() => {
       row('Erhalten', fmt(sum.incomeActual)),
       row('Ausgegeben', fmt(sum.expenseActual)),
       row('In Sparschweine', fmt(sum.savingsActual)),
+      (sum.transferIn || sum.transferOut) > 0 && row('Umgebucht', `+${fmt(sum.transferIn)} / −${fmt(sum.transferOut)}`),
       h('div', { class: 'eq-row eq-total' }, h('span', {}, 'Offene Balancen'), h('span', { class: 'num' }, String(chk.open.length))));
   }
 
@@ -4361,10 +4749,11 @@ App.Views = (() => {
     const months = S.snap.months.filter((m) => m.ym.startsWith(`${year}-`)).sort((a, b) => a.ym.localeCompare(b.ym));
     if (!months.length) return null;
     const now = Utils.thisYm();
-    let income = 0, spent = 0, saved = 0, paidFromSavings = 0, closed = 0, best = null;
+    let income = 0, spent = 0, saved = 0, paidFromSavings = 0, moved = 0, closed = 0, best = null;
     months.forEach((m) => {
       const sm = Budget.summary(S.snap, m.id);
       income += sm.incomeActual; spent += sm.expenseActual; saved += sm.savingsActual; paidFromSavings += sm.withdrawalActual;
+      moved += sm.transferOut;
       if (m.ym < now && Budget.closeCheck(S.snap, m.id).ok) closed++;
       if (sm.savingsActual > 0 && (!best || sm.savingsActual > best.v)) best = { ym: m.ym, v: sm.savingsActual };
     });
@@ -4381,6 +4770,7 @@ App.Views = (() => {
         stat('Ausgegeben', fmt(spent)),
         stat('Eingezahlt', fmt(saved)),
         paidFromSavings > 0 && stat('Aus Sparschweinen bezahlt', fmt(paidFromSavings)),
+        moved > 0 && stat('An eigene Konten', fmt(moved)),
         stat('Monate abgeschlossen', String(closed)),
         stat('Sparziele erreicht', String(reached.length))));
   }
@@ -4393,6 +4783,7 @@ App.Views = (() => {
   async function afterOpen() {
     await App.Maintenance.run();
     await State.refresh();
+    await announceVersion();
   }
 
   /*
