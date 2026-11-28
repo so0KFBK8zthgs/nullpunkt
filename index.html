@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RUH8FaQPafiORNv1MEC5LU4ATd1DUECaHdOg8N9Zvxo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xpHiemlpnE9K9FLa0nZ1ZoCq4glaNQREQGthSp96vyA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -547,6 +547,22 @@ dialog::backdrop { background: var(--backdrop); }
 .versions > li:first-child .version-head b { color: var(--moss); }
 .version-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
 .versions ul { margin: var(--s1) 0 0; padding-left: 1.25rem; }
+.inbox-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.inbox-name .inbox-merchant { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.btn-small { min-height: 2.25rem; padding: 0 var(--s3); font-size: .875rem; }
+.rename-form { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s2); }
+.tx-select { cursor: pointer; }
+.tx-select.on { background: var(--hover); }
+.tx-check { width: 1.25rem; height: 1.25rem; flex: none; }
+.tx-select .tx-main { flex: 1 1 auto; }
+.select-bar { position: sticky; bottom: calc(var(--tabs-h) + var(--safe-b) + var(--s2)); z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); padding: var(--s2) var(--s3); border-radius: 14px; background: var(--sheet); border: 1px solid var(--rule); box-shadow: 0 6px 20px rgba(14, 32, 44, .18); }
+.select-count { flex: 1 1 auto; }
+.selecting .fab { display: none; }
+@media (min-width: 900px) { .select-bar { bottom: var(--s4); } }
+.danger-link { align-self: flex-start; margin-top: var(--s4); color: var(--over-fg); }
+.new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
+.new-item h3 { margin: 0; font-size: 1rem; }
+.add-item-btn { align-self: flex-start; }
 .result-list { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: var(--s1); }
 
 /* Startansicht „Jetzt“ */
@@ -645,6 +661,8 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.11', date: '2026-11-28', notes: ['In „Buchungen“ lassen sich mit „Auswählen“ mehrere Buchungen markieren und gemeinsam löschen.', 'Der neueste Monat lässt sich ganz löschen und neu beginnen.'] },
+    { v: '1.0.10', date: '2026-11-28', notes: ['Im Posteingang lässt sich mit „Neuer Posten“ direkt ein Posten anlegen, auf Wunsch in einer neuen Gruppe. Die Zahlung wird gleich zugeordnet.', 'Zahlungen lassen sich im Posteingang vor dem Zuordnen umbenennen.'] },
     { v: '1.0.9', date: '2026-11-28', notes: ['Umbuchungen zwischen eigenen Konten lassen sich markieren. Sie zählen im Budget über ihren Posten, aber nicht bei Erhalten und Ausgegeben.', 'Die App merkt sich Umbuchungen pro Händler und erkennt Texte wie „Einzahlung auf eigenes Konto“ beim Import.'] },
     { v: '1.0.8', date: '2026-11-28', notes: ['Bank-Import versteht DKB-Dateien: richtige Betragsspalte, Zahler bei Eingängen.', 'Der Verwendungszweck wird zur Notiz, ohne Kartenfloskeln und Referenznummern.', 'Kartennamen wie „Haircules.Coiffeur/Rheinfelden“ werden lesbar.'] },
     { v: '1.0.7', date: '2026-11-28', notes: ['Versionen ohne Namen, nur mit Nummer.'] },
@@ -2087,6 +2105,25 @@ App.State = (() => {
     return commit(ops).then(() => ({ ...tx, renamedOthers }));
   }
   const deleteTransaction = (id) => commit([{ store: 'transactions', del: id }]);
+  /** Mehrere Buchungen in einem Schritt löschen */
+  const deleteTransactions = (ids) => commit([...new Set(ids)].map((id) => ({ store: 'transactions', del: id })));
+
+  /** Der neueste Monat eines Kontos. Nur er darf gelöscht werden. */
+  const latestMonth = () => [...s.snap.months].sort((a, b) => b.ym.localeCompare(a.ym))[0] || null;
+
+  /**
+   * Löscht einen ganzen Monat mit Gruppen, Posten und Buchungen, damit er neu beginnen kann.
+   * Nur der neueste Monat: Ein Loch in der Mitte würde Monatssperre und
+   * Sparschwein-Überträge späterer Monate verändern.
+   * Gelernte Händler, eigene Namen und wiederkehrende Vorlagen bleiben erhalten.
+   */
+  function deleteMonth(monthId) {
+    const latest = latestMonth();
+    if (!latest || latest.id !== monthId) throw new Error('Nur der neueste Monat kann gelöscht werden');
+    const ops = [{ store: 'months', del: monthId }];
+    ['groups', 'items', 'transactions'].forEach((st) => s.snap[st].filter((r) => r.monthId === monthId).forEach((r) => ops.push({ store: st, del: r.id })));
+    return commit(ops);
+  }
 
   /* ---- Lernende Regeln: Händler → Posten ---- */
   const rulesOf = (accountId) => ((s.settings.rules || {})[accountId]) || {};
@@ -2166,6 +2203,39 @@ App.State = (() => {
       amountMinor: tx.amountMinor, lineSplits: [{ lineId, amountMinor: tx.amountMinor }],
       transfer: transfer || undefined,
     });
+  }
+
+  /**
+   * Neuer Posten direkt beim Zuordnen, etwa im Posteingang nach einem Import.
+   * Posten und, falls gewünscht, eine neue Gruppe entstehen im Monat der Buchung und
+   * in allen späteren, schon begonnenen Monaten, damit die Zuordnung dort weitergilt.
+   * plan: Geplant im Monat der Buchung. Mit dem Betrag der Zahlung bleibt die Balance 0.
+   */
+  async function addItemAndAssign(tx, { groupId, groupName, name, plan }) {
+    const snap = s.snap;
+    const month = snap.months.find((m) => m.id === tx.monthId);
+    if (!month || !name) throw new Error('Posten ohne Monat oder Name');
+    const type = tx.type === 'income' ? 'income' : 'expense';
+    const source = groupId ? snap.groups.find((g) => g.id === groupId) : null;
+    const gLine = source ? source.lineId : uid();
+    const gName = source ? source.name : groupName;
+    const lineId = uid();
+    const ops = [];
+    for (const m of snap.months.filter((x) => x.ym >= month.ym)) {
+      const groups = Budget.groupsOf(snap, m.id);
+      let g = groups.find((x) => x.lineId === gLine);
+      if (!g) {
+        g = { id: uid(), accountId: m.accountId, monthId: m.id, lineId: gLine, name: gName, type, sort: nextSort(groups) };
+        ops.push({ store: 'groups', put: g });
+      }
+      ops.push({ store: 'items', put: {
+        id: uid(), accountId: m.accountId, monthId: m.id, groupId: g.id, lineId, name: name.slice(0, 60),
+        sort: nextSort(Budget.itemsOfGroup(snap, g.id)), plannedMinor: m.id === month.id ? Math.max(0, plan || 0) : 0,
+        kind: 'normal', goalMinor: 0, goalDate: '', motivation: '',
+      } });
+    }
+    await commit(ops);
+    return assign(tx, lineId, type);
   }
 
   /** Übernimmt viele Vorschläge in einer einzigen Transaktion. */
@@ -2359,8 +2429,8 @@ App.State = (() => {
   return {
     s, subscribe, notify, refresh, clear, patchSettings, createAccount, renameAccount, switchAccount, deleteAccount,
     createMonth, saveMonthNote, setPlanned, reorder, moveItemTo, addGroup, addPiggy, updateGroup, addItem, updateItem, moveItem, moveGroup,
-    txUsing, deleteItem, deleteGroup, saveTransaction, deleteTransaction,
-    suggestFor, forgetRules, forgetNames, assign, assignMany, moveBudget, restToPiggy,
+    txUsing, deleteItem, deleteGroup, saveTransaction, deleteTransaction, deleteTransactions, latestMonth, deleteMonth,
+    suggestFor, forgetRules, forgetNames, assign, addItemAndAssign, assignMany, moveBudget, restToPiggy,
     recurringOf, dueRecurring, confirmRecurring, deleteRecurring, saveImportProfile, planImport, importRows, findDuplicates,
   };
 })();
@@ -3487,7 +3557,8 @@ App.Views = (() => {
           groups.map((g) => groupBlock(g, actuals)),
           h('button', { type: 'button', class: 'add', onclick: () => groupSheet(null, month) }, icon('plus'), 'Gruppe'),
           savingsSection(month, actuals),
-          h('div', { class: 'field month-note' }, h('label', { for: 'month-note' }, 'Notiz zum Monat'), note)),
+          h('div', { class: 'field month-note' }, h('label', { for: 'month-note' }, 'Notiz zum Monat'), note),
+          deleteMonthButton(month)),
         h('aside', { class: 'side' },
           zeroBlock(Budget.summary(S.snap, month.id)),
           closeStatus(month),
@@ -3496,6 +3567,35 @@ App.Views = (() => {
             onclick: () => inboxSheet(),
           }, h('span', {}, open.length === 1 ? '1 Buchung ohne Posten' : `${open.length} Buchungen ohne Posten`), h('span', { class: 'mark num' }, 'Zuordnen')))),
     ];
+  }
+
+  /**
+   * Monat löschen und neu beginnen. Nur der neueste Monat, mit Eintippen von „löschen“,
+   * weil Gruppen, Posten und Buchungen dieses Monats verloren gehen.
+   */
+  function deleteMonthButton(month) {
+    return h('button', {
+      type: 'button', class: 'btn btn-quiet danger-link',
+      onclick: async () => {
+        const latest = State.latestMonth();
+        if (latest.id !== month.id) {
+          toast(`Nur der neueste Monat lässt sich löschen. Lösche zuerst ${Utils.monthLabel(latest.ym)}.`, true);
+          return;
+        }
+        const groups = Budget.groupsOf(S.snap, month.id).length;
+        const items = Budget.itemsOfMonth(S.snap, month.id).length;
+        const txs = Budget.txOfMonth(S.snap, month.id);
+        const imported = txs.filter((t) => t.importKey).length;
+        const ok = await confirm({
+          title: `${Utils.monthLabel(month.ym)} löschen?`, danger: true, action: 'Monat löschen', requireText: 'löschen',
+          text: `Gelöscht werden ${groups} Gruppen, ${items} Posten und ${txs.length} Buchungen, auch Einzahlungen in Sparschweine aus diesem Monat. Gelernte Händler, eigene Namen und wiederkehrende Buchungen bleiben.${imported ? ` Die ${imported} importierten Zahlungen kannst du danach neu importieren.` : ''} Danach kannst du den Monat neu beginnen.`,
+        });
+        if (!ok) return;
+        await guard(State.deleteMonth(month.id));
+        toast(`${Utils.monthLabel(month.ym)} gelöscht`);
+        window.scrollTo(0, 0);
+      },
+    }, 'Monat löschen und neu beginnen');
   }
 
   /* ---- Formular: Gruppe ---- */
@@ -3872,6 +3972,10 @@ App.Views = (() => {
       return h('div', { class: 'empty' }, h('p', {}, S.txFilter === 'open' && !q ? 'Alle Buchungen haben einen Posten.' : 'Keine Buchung passt zu dieser Suche.'));
     }
     const itemsById = new Map(S.snap.items.map((i) => [i.id, i]));
+    /* Auswahlmodus: Häkchen statt Formular, unten eine Leiste zum gemeinsamen Löschen. */
+    const sel = S.txSel && S.txSel.ym === S.ym ? S.txSel : null;
+    if (sel) [...sel.ids].forEach((id) => { if (!txs.some((t) => t.id === id)) sel.ids.delete(id); });
+    const redraw = () => State.notify();
     const byDay = new Map();
     txs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).forEach((t) => {
       if (!byDay.has(t.date)) byDay.set(t.date, []);
@@ -3883,14 +3987,45 @@ App.Views = (() => {
         const names = t.splits.map((s) => (itemsById.get(s.itemId) || {}).name).filter(Boolean);
         const where = t.type === 'withdrawal' ? `Aus Sparschwein ${names.join(', ')}` : names.join(', ');
         const sub = [t.transfer ? `Umbuchung${where ? ` · ${where}` : ''}` : where, t.note].filter(Boolean).join(': ');
-        return h('button', { type: 'button', class: 'tx', onclick: () => txSheet(t) },
-          h('span', { class: 'tx-main' },
-            h('span', { class: 'tx-title' }, t.merchant || 'Ohne Bezeichnung'),
-            t.splits.length === 0
-              ? h('span', { class: 'tx-sub' }, h('span', { class: 'mark' }, 'Ohne Posten'), t.note ? ` ${t.note}` : '')
-              : h('span', { class: 'tx-sub' }, sub)),
-          h('span', { class: 'num' }, `${t.type === 'income' ? '+' : '−'}${fmt(t.amountMinor)}`));
-      })));
+        const main = h('span', { class: 'tx-main' },
+          h('span', { class: 'tx-title' }, t.merchant || 'Ohne Bezeichnung'),
+          t.splits.length === 0
+            ? h('span', { class: 'tx-sub' }, h('span', { class: 'mark' }, 'Ohne Posten'), t.note ? ` ${t.note}` : '')
+            : h('span', { class: 'tx-sub' }, sub));
+        const amount = h('span', { class: 'num' }, `${t.type === 'income' ? '+' : '−'}${fmt(t.amountMinor)}`);
+        if (sel) {
+          const box = h('input', { type: 'checkbox', class: 'tx-check', checked: sel.ids.has(t.id), 'data-fk': `sel-${t.id}`,
+            onchange: (e) => { if (e.target.checked) sel.ids.add(t.id); else sel.ids.delete(t.id); redraw(); } });
+          return h('label', { class: `tx tx-select${sel.ids.has(t.id) ? ' on' : ''}` }, box, main, amount);
+        }
+        return h('button', { type: 'button', class: 'tx', onclick: () => txSheet(t) }, main, amount);
+      }))).concat(sel ? [selectBar(sel, txs)] : []);
+  }
+
+  /** Leiste im Auswahlmodus: Anzahl, alle wählen, gemeinsam löschen */
+  function selectBar(sel, visible) {
+    const n = sel.ids.size;
+    const all = visible.length > 0 && visible.every((t) => sel.ids.has(t.id));
+    const chosen = visible.filter((t) => sel.ids.has(t.id));
+    return h('div', { class: 'select-bar', role: 'region', 'aria-label': 'Auswahl' },
+      h('span', { class: 'select-count' }, h('b', { class: 'num' }, String(n)), n === 1 ? ' ausgewählt' : ' ausgewählt'),
+      h('button', { type: 'button', class: 'btn btn-quiet btn-small', onclick: () => {
+        if (all) visible.forEach((t) => sel.ids.delete(t.id)); else visible.forEach((t) => sel.ids.add(t.id));
+        State.notify();
+      } }, all ? 'Keine' : 'Alle'),
+      h('button', { type: 'button', class: 'btn btn-danger btn-small', disabled: n === 0, onclick: async () => {
+        const imported = chosen.filter((t) => t.importKey).length;
+        const ok = await confirm({
+          title: n === 1 ? '1 Buchung löschen?' : `${n} Buchungen löschen?`, danger: true, action: 'Löschen',
+          text: `Die ${n === 1 ? 'Buchung wird' : `${n} Buchungen werden`} aus ${Utils.monthLabel(S.ym)} gelöscht.${imported ? ' Importierte Zahlungen kommen zurück, wenn du dieselbe Bankdatei nochmals importierst.' : ''}`,
+        });
+        if (!ok) return;
+        const ids = [...sel.ids];
+        S.txSel = null;
+        await guard(State.deleteTransactions(ids));
+        toast(n === 1 ? '1 Buchung gelöscht' : `${n} Buchungen gelöscht`);
+      } }, 'Löschen'),
+      h('button', { type: 'button', class: 'btn btn-quiet btn-small', onclick: () => { S.txSel = null; State.notify(); } }, 'Fertig'));
   }
 
   function transactions() {
@@ -3903,7 +4038,11 @@ App.Views = (() => {
       type: 'radio', name: 'tx-filter', value, checked: S.txFilter === value,
       onchange: () => { S.txFilter = value; draw(); },
     }), h('span', {}, text));
-    return [monthNav(), h('div', { class: 'tools' }, search, h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Filter' }, radio('all', 'Alle'), radio('open', 'Ohne Posten'))), list];
+    const selecting = S.txSel && S.txSel.ym === S.ym;
+    document.body.classList.toggle('selecting', !!selecting);
+    const pickBtn = Budget.monthOf(S.snap, S.ym) && Budget.txOfMonth(S.snap, Budget.monthOf(S.snap, S.ym).id).length > 0 && !selecting
+      && h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { S.txSel = { ym: S.ym, ids: new Set() }; State.notify(); } }, 'Auswählen');
+    return [monthNav(), h('div', { class: 'tools' }, search, h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Filter' }, radio('all', 'Alle'), radio('open', 'Ohne Posten')), pickBtn), list];
   }
 
   /* ---- Ansicht Auswertung ---- */
@@ -4391,6 +4530,8 @@ App.Views = (() => {
     const skipped = new Set();
     let celebrated = false;
     let lastId = null;
+    /* Zustand im Posteingang: Entwurf für einen neuen Posten und laufendes Umbenennen */
+    const ui = { draft: null, renaming: null };
     liveSheet('Posteingang', (close) => {
       const all = S.snap.transactions.filter((t) => t.splits.length === 0)
         .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
@@ -4432,17 +4573,115 @@ App.Views = (() => {
         h('article', { class: `inbox-card${enter ? ' enter' : ''}` },
           h('div', { class: 'inbox-meta small soft' }, Utils.dayLabel(tx.date), tx.importKey ? ', aus dem Bank-Import' : '', tx.transfer ? ', Umbuchung' : ''),
           h('div', { class: `inbox-amount num${tx.type === 'income' ? ' plus' : ''}` }, `${tx.type === 'income' ? '+' : '−'}${fmt(tx.amountMinor)}`),
-          h('div', { class: 'inbox-merchant' }, tx.merchant || 'Ohne Bezeichnung')),
+          renameBlock(tx, ui)),
         sug && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Vorschlag'),
           h('div', { class: 'chips' }, chip(sug.lineId, sug.type === 'withdrawal' ? `Aus Sparschwein ${sug.name}` : sug.name, sug.type, ' chip-sug'))),
         groups.map((g) => h('div', { class: 'field' }, h('span', { class: 'label' }, g.name),
           h('div', { class: 'chips' }, g.items.map((i) => chip(i.lineId, i.name, tx.type))))),
         piggies.length > 0 && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aus Sparschwein bezahlt'),
           h('div', { class: 'chips' }, piggies.map((i) => chip(i.lineId, i.name, 'withdrawal', ' chip-out')))),
+        newItemForm(tx, ui),
         h('div', { class: 'btn-row' },
-          h('button', { type: 'button', class: 'btn', onclick: () => { skipped.add(tx.id); State.notify(); } }, 'Später'),
+          h('button', { type: 'button', class: 'btn', onclick: () => { skipped.add(tx.id); ui.draft = null; ui.renaming = null; State.notify(); } }, 'Später'),
           h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => txSheet(tx) }, 'Aufteilen oder bearbeiten')));
     });
+  }
+
+  /**
+   * Formular „Neuer Posten“ im Posteingang: Name, Gruppe (oder neue Gruppe) und
+   * ob der Betrag der Zahlung gleich als geplant gilt. Danach ist die Zahlung zugeordnet,
+   * und die App merkt sich den Händler für künftige Importe.
+   */
+  /**
+   * Empfänger im Posteingang umbenennen, bevor die Zahlung zugeordnet wird.
+   * Bei importierten Zahlungen gilt der neue Name auch für künftige Importe.
+   */
+  function renameBlock(tx, ui) {
+    if (ui.renaming !== tx.id) {
+      return h('div', { class: 'inbox-name' },
+        h('div', { class: 'inbox-merchant' }, tx.merchant || 'Ohne Bezeichnung'),
+        h('button', { type: 'button', class: 'btn btn-quiet btn-small', onclick: () => {
+          ui.renaming = tx.id;
+          State.notify();
+          setTimeout(() => { const el = document.getElementById('rn-name'); if (el) { el.focus(); el.select(); } }, 0);
+        } }, 'Umbenennen'));
+    }
+    const input = h('input', { class: 'input', id: 'rn-name', value: tx.merchant || '', maxlength: 80, autocomplete: 'off', 'aria-label': 'Neuer Name', enterkeyhint: 'done' });
+    return h('form', {
+      class: 'rename-form', novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const name = input.value.trim();
+        ui.renaming = null;
+        if (!name || name === tx.merchant) { State.notify(); return; }
+        const saved = await guard(State.saveTransaction({
+          id: tx.id, date: tx.date, type: tx.type, merchant: name, note: tx.note, amountMinor: tx.amountMinor, lineSplits: [],
+        }));
+        const more = saved && saved.renamedOthers;
+        toast(more ? `Umbenannt, ${more === 1 ? '1 weitere Buchung' : `${more} weitere Buchungen`} auch` : 'Umbenannt');
+      },
+    },
+    input,
+    tx.importKey && h('span', { class: 'small soft' }, 'Der neue Name gilt auch für künftige Importe dieses Händlers.'),
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'btn btn-primary' }, 'Speichern'),
+      h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { ui.renaming = null; State.notify(); } }, 'Abbrechen')));
+  }
+
+  function newItemForm(tx, ui) {
+    const kind = tx.type === 'income' ? 'income' : 'expense';
+    const groups = Budget.groupsOf(S.snap, tx.monthId).filter((g) => g.type === kind);
+    if (!ui.draft || ui.draft.txId !== tx.id) {
+      return h('button', { type: 'button', class: 'btn btn-quiet add-item-btn', onclick: () => {
+        ui.draft = { txId: tx.id, name: '', groupId: groups[0] ? groups[0].id : '__new', groupName: '', plan: true };
+        State.notify();
+        setTimeout(() => { const el = document.getElementById('ni-name'); if (el) { el.focus(); el.closest('form').scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 0);
+      } }, icon('plus'), 'Neuer Posten');
+    }
+    const err = h('p', { class: 'error', role: 'alert' });
+    const name = h('input', { class: 'input', id: 'ni-name', value: ui.draft.name, maxlength: 60, autocomplete: 'off', placeholder: kind === 'income' ? 'z. B. Nebenjob' : 'z. B. Baumarkt', 'data-fk': 'ni-name' });
+    name.addEventListener('input', () => { ui.draft.name = name.value; err.textContent = ''; });
+    const sel = h('select', { class: 'input', id: 'ni-group', value: ui.draft.groupId },
+      groups.map((g) => h('option', { value: g.id }, g.name)),
+      h('option', { value: '__new' }, 'Neue Gruppe …'));
+    const gName = h('input', { class: 'input', id: 'ni-gname', value: ui.draft.groupName, maxlength: 40, autocomplete: 'off', placeholder: 'Name der neuen Gruppe' });
+    gName.addEventListener('input', () => { ui.draft.groupName = gName.value; err.textContent = ''; });
+    const gField = h('div', { class: 'field' }, h('label', { for: 'ni-gname' }, 'Neue Gruppe'), gName);
+    gField.hidden = ui.draft.groupId !== '__new';
+    sel.addEventListener('change', () => { ui.draft.groupId = sel.value; gField.hidden = sel.value !== '__new'; if (!gField.hidden) gName.focus(); });
+    const plan = h('input', { type: 'checkbox', id: 'ni-plan', checked: ui.draft.plan, style: 'width:1.25rem;height:1.25rem' });
+    plan.addEventListener('change', () => { ui.draft.plan = plan.checked; });
+
+    return h('form', {
+      class: 'new-item', novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const n = ui.draft.name.trim();
+        if (!n) { err.textContent = 'Gib dem Posten einen Namen.'; name.focus(); return; }
+        const isNew = ui.draft.groupId === '__new';
+        if (isNew && !ui.draft.groupName.trim()) { err.textContent = 'Gib der neuen Gruppe einen Namen.'; gName.focus(); return; }
+        /* Gibt es den Posten in dieser Gruppe schon, wird einfach zugeordnet. */
+        const same = !isNew && Budget.itemsOfGroup(S.snap, ui.draft.groupId).find((i) => i.name.trim().toLowerCase() === n.toLowerCase());
+        const d = ui.draft;
+        ui.draft = null;
+        if (same) await guard(State.assign(tx, same.lineId, kind));
+        else await guard(State.addItemAndAssign(tx, { groupId: isNew ? null : d.groupId, groupName: d.groupName.trim(), name: n, plan: d.plan ? tx.amountMinor : 0 }));
+        Fun.vibrate(12);
+        toast(same ? `Zu „${same.name}“ zugeordnet` : `Posten „${n}“ angelegt`);
+      },
+    },
+    h('h3', {}, 'Neuer Posten'),
+    h('div', { class: 'field' }, h('label', { for: 'ni-name' }, 'Name'), name),
+    h('div', { class: 'field' }, h('label', { for: 'ni-group' }, 'Gruppe'), sel),
+    gField,
+    h('label', { class: 'check-row' }, plan, `${fmt(tx.amountMinor)} als geplant übernehmen`),
+    h('p', { class: 'small soft' }, kind === 'income'
+      ? 'Dann steht der Betrag gleich zum Verplanen bereit.'
+      : 'Dann bleibt die Balance bei 0. Der Betrag fehlt dafür bei „zu verplanen“, nimm ihn bei Bedarf einem anderen Posten weg.'),
+    err,
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'btn btn-primary' }, 'Anlegen und zuordnen'),
+      h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { ui.draft = null; State.notify(); } }, 'Abbrechen')));
   }
 
   /* ---- Bank-Import ---- */
@@ -5101,6 +5340,8 @@ App.Router = (() => {
     if (document.body.classList.contains('drag-active')) return;
     const route = current();
     const prev = root.dataset.route;
+    /* Auswahlmodus der Buchungen endet beim Wechsel in eine andere Ansicht. */
+    if (route !== 'buchungen') { State.s.txSel = null; document.body.classList.remove('selecting'); }
     UI.mount(root, Views.shell(route, ROUTES[route]()));
     root.dataset.route = route;
     if (prev && prev !== route) window.scrollTo(0, 0);
