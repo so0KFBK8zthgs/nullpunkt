@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AZyn+csRC2K/CgEGfcW++gOwBPLB3idAFgP3IJfc008='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RZc4eVWlrcNhz5rgE2OH/kxDRKRDSizk46xxi6JYWlc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -294,7 +294,7 @@ dialog::backdrop { background: var(--backdrop); }
 .is-dragging { position: relative; z-index: 20; background: var(--sheet); box-shadow: 0 10px 28px rgba(14, 32, 44, .28); border-radius: 6px; }
 .drag-active, .drag-active * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* Beim Verschieben von Gruppen nur die Köpfe zeigen, damit es auch auf dem Handy handlich bleibt */
-.sorting-groups .group-sortable .row, .sorting-groups .group-sortable .group-foot, .sorting-groups .group-sortable .col-head { display: none; }
+.sorting-groups .group-sortable .row, .sorting-groups .group-sortable .group-foot, .sorting-groups .group-sortable .group-add, .sorting-groups .group-sortable .col-head { display: none; }
 .row-name { display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; padding: var(--s2) var(--s2) var(--s2) 0; min-width: 0; }
 .row-name:hover .row-title { text-decoration: underline; text-underline-offset: 3px; }
 .row-title { overflow-wrap: break-word; hyphens: auto; line-height: 1.25; }
@@ -343,9 +343,11 @@ dialog::backdrop { background: var(--backdrop); }
 }
 .planned:hover { background: var(--hover); }
 .planned:focus { background: var(--sheet); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 3px; }
-.group-foot { font-weight: 700; border-bottom: 3px double var(--rule-strong); min-height: 2.5rem; }
-.group-foot .add { justify-self: start; font-weight: 500; }
-.group-foot > .label { display: flex; align-items: center; }
+/* Summenzeile: kleiner, getönt und beschriftet, damit sie sich von den Posten abhebt */
+.group-foot { font-weight: 600; background: var(--hover); border-top: 1px solid var(--rule-strong); border-bottom: 3px double var(--rule-strong); min-height: 2.25rem; }
+.group-foot .cell { font-size: .8125rem; }
+.foot-label { display: flex; align-items: center; padding: 0 .375rem; font-size: 1rem; font-weight: 400; color: var(--ink-soft); }
+.group-add { padding-top: var(--s1); }
 .add { display: inline-flex; align-items: center; gap: var(--s1); min-height: 2.75rem; color: var(--ink-soft); font-size: .9375rem; }
 .add:hover { color: var(--ink); }
 .add .icon { width: 1rem; height: 1rem; }
@@ -360,7 +362,11 @@ dialog::backdrop { background: var(--backdrop); }
 /* Handys: Name in eigener Zeile, darunter die drei Zahlen. So bleiben auch fünfstellige Beträge lesbar. */
 @media (max-width: 519px) {
   .group-head, .row, .group-foot { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .group-titlecell, .row-namecell, .savings .savings-title, .group-foot > .add { grid-column: 1 / -1; }
+  .group-titlecell, .row-namecell, .savings .savings-title { grid-column: 1 / -1; }
+  /* Handy: Strich in der ersten Zahlenzelle statt in einer eigenen Zeile */
+  .group-foot > .foot-label { display: none; }
+  .group-foot > .cell:nth-child(2) { justify-content: space-between; }
+  .group-foot > .cell:nth-child(2)::before { content: "–"; font-size: 1rem; font-weight: 400; color: var(--ink-soft); }
   .row-name { padding-bottom: 0; }
   .planned { min-height: 2.75rem; }
   .group-head > .col-head:nth-child(2), .row > .cell:nth-child(2), .group-foot > .cell:nth-child(2) { border-left: 0; }
@@ -591,6 +597,12 @@ dialog::backdrop { background: var(--backdrop); }
 .transfer-toggle > span { display: flex; flex-direction: column; gap: 2px; }
 .transfer-toggle.on { border-color: var(--moss); }
 .transfer-toggle.hint { border-color: var(--open-fg); background: var(--open-bg); }
+.eq-start { align-items: center; }
+.eq-start > span:first-child { display: flex; flex-direction: column; }
+.eq-start .planned { max-width: 9rem; text-align: right; }
+.eq-hint { font-size: .75rem; }
+.link-btn { background: none; border: 0; padding: 0 0 0 .5rem; color: var(--ink-soft); text-decoration: underline; font: inherit; font-size: .8125rem; cursor: pointer; }
+.carry-note { padding: var(--s2) var(--s3); border-radius: 12px; background: var(--open-bg); }
 .new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
 .new-item h3 { margin: 0; font-size: 1rem; }
 .add-item-btn { align-self: flex-start; }
@@ -692,6 +704,8 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.21', date: '2026-11-29', notes: ['Die Summenzeile unter jeder Gruppe ist dezent abgesetzt und links mit einem Strich markiert. „+ Posten“ steht darunter.'] },
+    { v: '1.0.19', date: '2026-11-28', notes: ['Was am Monatsende übrig ist, lässt sich beim Abschluss in den nächsten Monat übertragen und dort verplanen. Das ist jetzt die Standardwahl.', 'Im ersten Monat eines Kontos lässt sich ein Startguthaben eintragen (Kontostand am Monatsanfang).', 'Ein neuer Monat mit Übertrag startet mit geplanten Einnahmen bei 0, damit der Lohn nicht doppelt verplant ist.'] },
     { v: '1.0.18', date: '2026-11-28', notes: ['Bei möglichen Umbuchungen fragt der Posteingang nur noch: „Umbuchungshaken setzen?“'] },
     { v: '1.0.17', date: '2026-11-28', notes: ['Die Rückfrage bei möglichen Umbuchungen kommt ohne Begründung aus.'] },
     { v: '1.0.16', date: '2026-11-28', notes: ['Erkennt die App eine mögliche Umbuchung (früher so markiert oder passender Buchungstext), fragt sie im Posteingang nach. Der Haken bleibt leer, bis du ihn setzt.', '„Alle Vorschläge übernehmen“ lässt mögliche Umbuchungen zum Prüfen aus.'] },
@@ -1408,8 +1422,19 @@ App.Budget = (() => {
     const savingsPlanned = planned('savings');
     /* Für die Nullformel zählen geplante Einzahlungen wie Ausgaben: auch sie bekommen eine Aufgabe. */
     const expensePlanned = planned('expense') + savingsPlanned;
+    /*
+     * Übertrag: Was beim Abschluss des Vormonats übrig war (carryOutMinor am Vormonat),
+     * steht in diesem Monat zum Verplanen bereit. Ein eigener Übertrag in den
+     * Folgemonat zählt hier wie verplant. Übertrag ist keine Buchung.
+     */
+    const month = snap.months.find((m) => m.id === mid);
+    const prev = month ? snap.months.filter((m) => m.accountId === month.accountId && m.ym < month.ym).sort((a, b) => b.ym.localeCompare(a.ym))[0] : null;
+    /* Erster Monat eines Kontos: Startguthaben (Kontostand am Monatsanfang) statt Übertrag */
+    const carryIn = prev ? (prev.carryOutMinor || 0) : ((month && month.startMinor) || 0);
+    const carryOut = (month && month.carryOutMinor) || 0;
     return {
-      incomePlanned, expensePlanned, savingsPlanned, remaining: incomePlanned - expensePlanned,
+      incomePlanned, expensePlanned, savingsPlanned, remaining: incomePlanned + carryIn - expensePlanned - carryOut,
+      carryIn, carryOut, carryFrom: prev && carryIn ? prev.ym : null, isFirst: !!month && !prev,
       incomeActual: actual('income'), expenseActual: actual('expense') - savingsActual, savingsActual,
       /* Aus Sparschweinen bezahlt: belastet das Monatsbudget nicht. */
       withdrawalActual: actual('withdrawal'),
@@ -1438,7 +1463,9 @@ App.Budget = (() => {
       const ng = { ...g, id: uid(), monthId: month.id };
       groups.push(ng);
       itemsOfGroup(snap, g.id).forEach((i) => {
-        items.push({ ...i, id: uid(), monthId: month.id, groupId: ng.id, plannedMinor: keepAmounts ? i.plannedMinor : 0 });
+        /* Mit Übertrag aus dem Vormonat stecken die Einnahmen schon im Übertrag: geplante Einnahmen starten bei 0. */
+        const carried = (source.carryOutMinor || 0) > 0 && g.type === 'income';
+        items.push({ ...i, id: uid(), monthId: month.id, groupId: ng.id, plannedMinor: keepAmounts && !carried ? i.plannedMinor : 0 });
       });
     });
     return { month, groups, items };
@@ -1539,7 +1566,8 @@ App.Budget = (() => {
     });
     const plan = new Map(changes.map((c) => [c.item.id, c.to]));
     const plannedSum = (inc) => sum(items.filter((i) => (typeOf.get(i.groupId) === 'income') === inc), (i) => (plan.has(i.id) ? plan.get(i.id) : i.plannedMinor));
-    let rest = plannedSum(true) - plannedSum(false);
+    const sm = summary(snap, mid);
+    let rest = plannedSum(true) - plannedSum(false) + sm.carryIn - sm.carryOut;
     const deposits = [], freed = givers.filter((g) => g.left > 0).map((g) => ({ item: g.item, amount: g.left }));
     changes.filter((c) => c.type === 'savings' && c.delta < 0).sort((a, b) => a.item.sort - b.item.sort).forEach((c) => {
       const amt = Math.max(0, Math.min(-c.delta, rest));
@@ -2439,10 +2467,12 @@ App.State = (() => {
    * Übernimmt den Abschluss-Vorschlag in einem Schritt: Geplant = Ist für jeden Posten,
    * ein positiver Rest geht als Einzahlung ins gewählte Sparschwein.
    */
-  function applyCloseProposal(month, piggyId) {
+  /** target: Sparschwein-ID, 'carry' (Rest in den Folgemonat übertragen) oder leer */
+  function applyCloseProposal(month, target) {
     const prop = Budget.closeProposal(s.snap, month.id);
     const planned = new Map(prop.plan);
     const rest = prop.remainingAfter;
+    const piggyId = target === 'carry' ? null : target;
     const piggy = rest > 0 && piggyId ? s.snap.items.find((i) => i.id === piggyId && i.monthId === month.id) : null;
     if (piggy) planned.set(piggy.id, (planned.has(piggy.id) ? planned.get(piggy.id) : piggy.plannedMinor) + rest);
     const ops = [];
@@ -2453,7 +2483,20 @@ App.State = (() => {
     const deposit = (item, amount, merchant) => ops.push({ store: 'transactions', put: { id: uid(), accountId: month.accountId, monthId: month.id, date, type: 'expense', merchant, note: '', amountMinor: amount, splits: [{ itemId: item.id, amountMinor: amount }], createdAt: now, updatedAt: now } });
     prop.deposits.forEach((d) => deposit(d.item, d.amount, 'Geplante Einzahlung'));
     if (piggy) deposit(piggy, rest, 'Rest des Monats');
+    if (target === 'carry' && rest > 0) ops.push({ store: 'months', put: { ...month, carryOutMinor: (month.carryOutMinor || 0) + rest } });
     return commit(ops);
+  }
+
+  /** Startguthaben des ersten Monats setzen */
+  function setStart(month, amount) {
+    const m = s.snap.months.find((x) => x.id === month.id) || month;
+    return commit([{ store: 'months', put: { ...m, startMinor: Math.max(0, amount) } }]);
+  }
+
+  /** Rest des Monats in den Folgemonat übertragen (amount > 0) oder den Übertrag zurücknehmen (0) */
+  function setCarryOut(month, amount) {
+    const m = s.snap.months.find((x) => x.id === month.id) || month;
+    return commit([{ store: 'months', put: { ...m, carryOutMinor: Math.max(0, amount) } }]);
   }
 
   /* ---- Wiederkehrende Buchungen ---- */
@@ -2659,7 +2702,7 @@ App.State = (() => {
     s, subscribe, notify, refresh, clear, commit, patchSettings, createAccount, renameAccount, switchAccount, deleteAccount,
     createMonth, saveMonthNote, setPlanned, reorder, moveItemTo, addGroup, addPiggy, updateGroup, addItem, updateItem, moveItem, moveGroup,
     txUsing, deleteItem, deleteGroup, saveTransaction, deleteTransaction, deleteTransactions, latestMonth, deleteMonth,
-    suggestFor, forgetRules, forgetNames, assign, addItemAndAssign, applyCloseProposal, assignMany, moveBudget, restToPiggy,
+    suggestFor, forgetRules, forgetNames, assign, addItemAndAssign, applyCloseProposal, setCarryOut, setStart, assignMany, moveBudget, restToPiggy,
     recurringOf, dueRecurring, confirmRecurring, deleteRecurring, saveImportProfile, planImport, importRows, findDuplicates, recordLearn, checkBalance, forgetBalance,
   };
 })();
@@ -2820,7 +2863,7 @@ App.Backup = (() => {
     const sv = (metaRow && metaRow.value) || {};
     const data = {
       accounts: d.accounts.map((r) => ({ ...pick(r, ['id', 'name', 'currency', 'createdAt']), ...(r.demo === true ? { demo: true } : {}), ...upd(r) })),
-      months: d.months.map((r) => ({ ...pick(r, ['id', 'accountId', 'ym', 'createdAt']), note: isStr(r.note) ? r.note : '', ...upd(r) })),
+      months: d.months.map((r) => ({ ...pick(r, ['id', 'accountId', 'ym', 'createdAt']), note: isStr(r.note) ? r.note : '', ...(Number.isSafeInteger(r.carryOutMinor) && r.carryOutMinor > 0 && r.carryOutMinor <= Config.MAX_MINOR ? { carryOutMinor: r.carryOutMinor } : {}), ...(Number.isSafeInteger(r.startMinor) && r.startMinor > 0 && r.startMinor <= Config.MAX_MINOR ? { startMinor: r.startMinor } : {}), ...upd(r) })),
       groups: d.groups.map((r) => ({ ...pick(r, ['id', 'accountId', 'monthId', 'lineId', 'name', 'type', 'sort']), ...upd(r) })),
       items: d.items.map((r) => ({ ...pick(r, ['id', 'accountId', 'monthId', 'groupId', 'lineId', 'name', 'sort', 'plannedMinor', 'kind']), goalMinor: r.goalMinor ?? 0, goalDate: r.goalDate ?? '', motivation: r.motivation ?? '', ...upd(r) })),
       transactions: d.transactions.map((r) => ({
@@ -3716,7 +3759,9 @@ App.Views = (() => {
   let lastRing = { fraction: null, state: null, accountYm: null };
 
   function zeroBlock(sum) {
-    const { incomePlanned: inc, expensePlanned: exp, remaining: rest } = sum;
+    const { incomePlanned: inc0, expensePlanned: exp0, remaining: rest, carryIn, carryOut } = sum;
+    /* Übertrag aus dem Vormonat zählt wie Einnahmen, Übertrag in den Folgemonat wie Budget. */
+    const inc = inc0 + carryIn, exp = exp0 + carryOut;
     const word = Config.CURRENCIES[cur()].word;
     const state = inc === 0 && exp === 0 ? 'empty' : rest === 0 ? 'closed' : rest < 0 ? 'over' : 'open';
     const fraction = inc > 0 ? Math.min(1, exp / inc) : (exp > 0 ? 1 : 0);
@@ -3752,8 +3797,18 @@ App.Views = (() => {
     return h('section', { class: `zero is-${state}${justClosed ? ' just-closed' : ''}`, 'aria-label': 'Einnahmen minus Budget' },
       ring,
       h('div', { class: 'equation' },
-        h('div', { class: 'eq-row' }, h('span', {}, 'Einnahmen'), h('span', { class: 'num' }, fmt(inc))),
-        h('div', { class: 'eq-row' }, h('span', {}, 'minus Budget'), h('span', { class: 'num' }, fmt(exp))),
+        sum.isFirst
+          ? h('div', { class: 'eq-row eq-start' }, h('span', {}, 'Startguthaben', h('span', { class: 'small soft eq-hint' }, 'Kontostand am Monatsanfang')),
+            plannedInput({ value: carryIn, currency: cur(), label: 'Startguthaben', fk: 'start-minor', onCommit: (v) => guard(State.setStart(Budget.monthOf(S.snap, S.ym), v)) }))
+          : carryIn > 0 && h('div', { class: 'eq-row' }, h('span', {}, `Übertrag aus ${Utils.monthName(sum.carryFrom)}`), h('span', { class: 'num' }, fmt(carryIn))),
+        h('div', { class: 'eq-row' }, h('span', {}, carryIn > 0 || sum.isFirst ? 'plus Einnahmen' : 'Einnahmen'), h('span', { class: 'num' }, fmt(inc0))),
+        h('div', { class: 'eq-row' }, h('span', {}, 'minus Budget'), h('span', { class: 'num' }, fmt(exp0))),
+        carryOut > 0 && h('div', { class: 'eq-row' }, h('span', {}, `minus Übertrag in den ${Utils.monthName(Utils.addMonths(S.ym, 1))}`,
+          h('button', { type: 'button', class: 'link-btn', onclick: async () => {
+            const month = Budget.monthOf(S.snap, S.ym);
+            const ok = await confirm({ title: 'Übertrag zurücknehmen?', action: 'Zurücknehmen', text: `${lab(carryOut)} gehen nicht mehr in den ${Utils.monthName(Utils.addMonths(S.ym, 1))}, sondern stehen hier wieder zum Verplanen bereit.` });
+            if (ok) guard(State.setCarryOut(month, 0));
+          } }, 'zurücknehmen')), h('span', { class: 'num' }, fmt(carryOut))),
         h('div', { class: 'eq-row eq-total' }, h('span', {}, 'ergibt'), h('span', { class: `num${rest < 0 ? ' neg' : ''}` }, text))),
       h('p', { class: 'zero-msg', role: 'status' }, messages[state]));
   }
@@ -3819,6 +3874,7 @@ App.Views = (() => {
       h('h2', {}, `${name} ist noch nicht geplant`),
       source
         ? [h('p', {}, `Übernimm die Posten aus ${Utils.monthLabel(source.ym)} und passe sie an, bis die Rechnung auf null aufgeht.`),
+          (source.carryOutMinor || 0) > 0 && h('p', { class: 'carry-note' }, `Aus ${Utils.monthName(source.ym)} kommen ${lab(source.carryOutMinor)} als Übertrag. Geplante Einnahmen starten deshalb bei 0, sonst wäre der Lohn doppelt verplant.`),
           h('div', { class: 'btn-row' },
             h('button', { type: 'button', class: 'btn btn-primary', onclick: make('copy') }, 'Mit Beträgen übernehmen'),
             h('button', { type: 'button', class: 'btn', onclick: make('copy-empty') }, 'Nur Posten übernehmen')),
@@ -3952,11 +4008,14 @@ App.Views = (() => {
         h('div', { class: 'col-head' }, income ? 'Erhalten' : 'Ausgegeben'),
         h('div', { class: 'col-head', title: 'Geplant minus Ist. Soll am Monatsende 0 sein.' }, 'Balance')),
       items.map((i) => itemRow(i, group, actuals)),
-      h('div', { class: 'group-foot' },
-        h('button', { type: 'button', class: 'add', 'data-fk': `a-${group.lineId}`, onclick: () => itemSheet(group) }, icon('plus'), income ? 'Einnahme' : 'Posten'),
+      /* Summenzeile: dezent abgesetzt, damit sie nicht wie ein Posten aussieht */
+      h('div', { class: 'group-foot', 'aria-label': `Total ${group.name}` },
+        h('div', { class: 'foot-label', 'aria-hidden': 'true' }, '–'),
         h('div', { class: 'cell num' }, fmt(planned)),
         h('div', { class: 'cell num' }, fmt(actual)),
-        balCell(balance)));
+        balCell(balance)),
+      h('div', { class: 'group-add' },
+        h('button', { type: 'button', class: 'add', 'data-fk': `a-${group.lineId}`, onclick: () => itemSheet(group) }, icon('plus'), income ? 'Einnahme' : 'Posten')));
     if (handle) {
       draggable(section, handle, {
         list: () => (section.parentElement ? [...section.parentElement.children].filter((x) => x.classList.contains('group-sortable')) : [section]),
@@ -3988,10 +4047,12 @@ App.Views = (() => {
         h('div', { class: 'col-head' }, 'Eingezahlt'),
         h('div', { class: 'col-head', title: 'Geplant minus Eingezahlt. Soll am Monatsende 0 sein.' }, 'Balance')),
       items.map((i) => itemRow(i, sg, actuals)),
-      h('div', { class: 'group-foot' }, add,
+      h('div', { class: 'group-foot', 'aria-label': 'Total Sparschweine' },
+        h('div', { class: 'foot-label', 'aria-hidden': 'true' }, '–'),
         h('div', { class: 'cell num' }, fmt(planned)),
         h('div', { class: 'cell num' }, fmt(paid)),
-        balCell(planned - paid)));
+        balCell(planned - paid)),
+      h('div', { class: 'group-add' }, add));
   }
 
   /** Liste der Posten, deren Balance noch nicht 0 ist */
@@ -5104,6 +5165,7 @@ App.Views = (() => {
       const p = pigs[0];
       lines.push(['Sparschwein', p.pg.goal > 0 ? `${p.i.name}: +${fmt(p.put)}, jetzt ${p.pg.pct} % vom Ziel` : `${p.i.name}: +${fmt(p.put)}`]);
     }
+    if (sum.carryOut > 0) lines.push(['Übertrag', `${fmt(sum.carryOut)} in den ${Utils.monthName(Utils.addMonths(month.ym, 1))}`]);
     const txs = Budget.txOfMonth(S.snap, month.id);
     lines.push(['Zahlungen', `${txs.length}${txs.some((t) => t.importKey) ? `, davon ${txs.filter((t) => t.importKey).length} importiert` : ''}`]);
     return h('div', { class: 'recap' },
@@ -5119,12 +5181,9 @@ App.Views = (() => {
     const prop = Budget.closeProposal(S.snap, month.id);
     const funds = Budget.itemsOfMonth(S.snap, month.id).filter((i) => groupTypeOf(i) === 'savings');
     if (!prop.changes.length && prop.remainingAfter <= 0) return null;
-    if (!ui.piggy || !funds.some((f) => f.id === ui.piggy)) {
-      const actuals = Budget.actualsByItem(S.snap, month.id);
-      const open = funds.map((f) => ({ f, pg: Budget.piggy(S.snap, f, actuals) })).filter((x) => x.pg.goal > 0 && x.pg.status !== 'reached')
-        .sort((a, b) => (a.pg.goalDate || '9999').localeCompare(b.pg.goalDate || '9999'));
-      ui.piggy = (open[0] && open[0].f.id) || (funds[0] && funds[0].id) || '';
-    }
+    /* Standard: Rest in den Folgemonat übertragen */
+    if (ui.piggy !== 'carry' && ui.piggy !== '' && !funds.some((f) => f.id === ui.piggy)) ui.piggy = 'carry';
+    const nextName = Utils.monthName(Utils.addMonths(month.ym, 1));
     const lines = [
       ...prop.pairs.map((x) => `${fmt(x.amount)} von ${x.from.name} zu ${x.to.name}`),
       ...prop.fromPool.map((x) => `${fmt(x.amount)} zu ${x.to.name} aus „zu verplanen“`),
@@ -5134,25 +5193,26 @@ App.Views = (() => {
     ];
     const max = 8;
     const rest = prop.remainingAfter;
-    const sel = funds.length > 0 && rest > 0 && h('select', { class: 'input', 'aria-label': 'Sparschwein für den Rest', value: ui.piggy,
+    const sel = rest > 0 && h('select', { class: 'input', 'aria-label': 'Wohin mit dem Rest', value: ui.piggy,
       onchange: (e) => { ui.piggy = e.target.value; } },
-    funds.map((f) => h('option', { value: f.id }, f.name)), h('option', { value: '' }, 'In keines, Rest bleibt offen'));
+    h('option', { value: 'carry' }, `In den ${nextName} übertragen`),
+    funds.map((f) => h('option', { value: f.id }, `Ins Sparschwein ${f.name}`)), h('option', { value: '' }, 'Rest bleibt offen'));
     return h('section', { class: 'proposal' },
       h('h3', {}, 'Vorschlag zum Ausgleichen'),
       h('p', { class: 'small soft' }, 'Jeder Posten bekommt als Geplant, was tatsächlich gebucht ist. So steht jede Balance auf 0.'),
       lines.length > 0 && h('ul', { class: 'small' }, lines.slice(0, max).map((l) => h('li', {}, l)), lines.length > max && h('li', {}, `und ${lines.length - max} weitere Änderungen`)),
-      rest > 0 && h('div', { class: 'field' }, h('span', { class: 'label' }, `Danach übrig: ${fmt(rest)}. Lege den Rest in:`), sel || h('p', { class: 'small' }, 'Lege ein Sparschwein an, um den Rest dort hinzulegen.')),
+      rest > 0 && h('div', { class: 'field' }, h('span', { class: 'label' }, `Danach übrig: ${fmt(rest)}`), sel),
       rest === 0 && h('p', { class: 'small' }, 'Danach geht die Rechnung genau auf.'),
       rest < 0 && h('p', { class: 'small warn-text' }, `Danach fehlen ${fmt(-rest)}: Diesen Monat ging mehr raus als rein. Bezahle diesen Teil aus einem Sparschwein (Buchung öffnen, Art „Entnahme“).`),
       h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: async () => {
-        await guard(State.applyCloseProposal(month, rest > 0 ? ui.piggy : null));
+        await guard(State.applyCloseProposal(month, rest > 0 ? ui.piggy : ''));
         Fun.vibrate([12, 30, 12]);
       } }, 'Vorschlag übernehmen'));
   }
 
   function closeAssistant(monthId) {
     let celebrated = false;
-    const propUi = { piggy: '' };
+    const propUi = { piggy: 'carry' };
     liveSheet('Monat abschliessen', (close) => {
       const month = S.snap.months.find((m) => m.id === monthId);
       if (!month) { close(); return null; }
@@ -5202,10 +5262,10 @@ App.Views = (() => {
         step(s3, 3, 'Einnahmen minus Budget ergibt 0',
           chk.remaining > 0
             ? (s2
-              ? [h('p', { class: 'small' }, `Es sind ${lab(chk.remaining)} übrig. Lege den Rest in ein Sparschwein:`),
-                piggies.length
-                  ? h('div', { class: 'chips' }, piggies.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => guard(State.restToPiggy(month, p, chk.remaining)).then(() => Fun.vibrate(15)) }, p.name)))
-                  : h('button', { type: 'button', class: 'btn', onclick: () => itemSheet(null, null, { piggy: true, month }) }, 'Sparschwein anlegen')]
+              ? [h('p', { class: 'small' }, `Es sind ${lab(chk.remaining)} übrig. Übertrage den Rest in den ${Utils.monthName(Utils.addMonths(month.ym, 1))} oder lege ihn in ein Sparschwein:`),
+                h('div', { class: 'chips' },
+                  h('button', { type: 'button', class: 'chip chip-sug', onclick: () => guard(State.setCarryOut(month, (month.carryOutMinor || 0) + chk.remaining)).then(() => Fun.vibrate(15)) }, `In den ${Utils.monthName(Utils.addMonths(month.ym, 1))} übertragen`),
+                  piggies.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => guard(State.restToPiggy(month, p, chk.remaining)).then(() => Fun.vibrate(15)) }, p.name)))]
               : h('p', { class: 'small' }, `Es sind ${lab(chk.remaining)} noch nicht verplant. Gleiche zuerst die Balancen aus, dann lege den Rest in ein Sparschwein.`))
             : h('p', { class: 'small' }, `Es ist ${lab(-chk.remaining)} mehr verplant, als reinkam. Kürze einen Posten oder bezahle einen Teil aus einem Sparschwein (Buchung öffnen, Art „Entnahme“).`)));
     });
