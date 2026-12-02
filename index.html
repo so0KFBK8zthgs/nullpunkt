@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RZc4eVWlrcNhz5rgE2OH/kxDRKRDSizk46xxi6JYWlc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CY6NrwLvHzaoJKFFsbTtxrm8QkXr034e+zUpAKUMc48='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -601,6 +601,11 @@ dialog::backdrop { background: var(--backdrop); }
 .eq-start > span:first-child { display: flex; flex-direction: column; }
 .eq-start .planned { max-width: 9rem; text-align: right; }
 .eq-hint { font-size: .75rem; }
+.debts { margin-top: var(--s5); }
+.debt-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1) var(--s3); margin: var(--s2) 0; }
+.debt-facts > div { display: flex; justify-content: space-between; gap: var(--s2); }
+.debt-facts dt { color: var(--ink-soft); }
+.debt-facts dd { margin: 0; }
 .link-btn { background: none; border: 0; padding: 0 0 0 .5rem; color: var(--ink-soft); text-decoration: underline; font: inherit; font-size: .8125rem; cursor: pointer; }
 .carry-note { padding: var(--s2) var(--s3); border-radius: 12px; background: var(--open-bg); }
 .new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
@@ -704,6 +709,7 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.22', date: '2026-12-02', notes: ['Neuer Bereich „Schulden“ unter den Sparschweinen: Schuldbetrag, „Abbezahlt bis“ und Kommentar eintragen, monatlich zurücklegen und aus der Rücklage bezahlen.'] },
     { v: '1.0.21', date: '2026-11-29', notes: ['Die Summenzeile unter jeder Gruppe ist dezent abgesetzt und links mit einem Strich markiert. „+ Posten“ steht darunter.'] },
     { v: '1.0.19', date: '2026-11-28', notes: ['Was am Monatsende übrig ist, lässt sich beim Abschluss in den nächsten Monat übertragen und dort verplanen. Das ist jetzt die Standardwahl.', 'Im ersten Monat eines Kontos lässt sich ein Startguthaben eintragen (Kontostand am Monatsanfang).', 'Ein neuer Monat mit Übertrag startet mit geplanten Einnahmen bei 0, damit der Lohn nicht doppelt verplant ist.'] },
     { v: '1.0.18', date: '2026-11-28', notes: ['Bei möglichen Umbuchungen fragt der Posteingang nur noch: „Umbuchungshaken setzen?“'] },
@@ -807,7 +813,8 @@ App.Utils = (() => {
       i.groupId = sg.id;
       putItems.add(i);
     });
-    items.filter((i) => (byId.get(i.groupId) || {}).type === 'savings' && i.kind !== 'fund').forEach((i) => { i.kind = 'fund'; putItems.add(i); });
+    /* Im Sparbereich gibt es Sparschweine (fund) und Schulden (debt). */
+    items.filter((i) => (byId.get(i.groupId) || {}).type === 'savings' && i.kind !== 'fund' && i.kind !== 'debt').forEach((i) => { i.kind = 'fund'; putItems.add(i); });
     const delGroups = [...emptied].filter((gid) => !items.some((i) => i.groupId === gid));
     return { putGroups, putItems: [...putItems], delGroups };
   }
@@ -1354,6 +1361,18 @@ App.Budget = (() => {
     return total;
   }
 
+  /** Bisher bezahlte Schuld: alle Zahlungen aus der Rücklage bis und mit diesem Monat */
+  function debtPaid(snap, item) {
+    const current = snap.months.find((m) => m.id === item.monthId);
+    let total = 0;
+    snap.items.filter((i) => i.lineId === item.lineId).forEach((i) => {
+      const m = snap.months.find((x) => x.id === i.monthId);
+      if (!m || m.ym > current.ym) return;
+      total += withdrawalsByItem(snap, m.id).get(i.id) || 0;
+    });
+    return total;
+  }
+
   /**
    * Kennzahlen eines Postens.
    * balance: Geplant minus Ist, soll am Monatsende 0 sein.
@@ -1362,7 +1381,8 @@ App.Budget = (() => {
    */
   function itemFigures(snap, item, actuals) {
     const actual = actuals.get(item.id) || 0;
-    const isFund = item.kind === 'fund';
+    /* Sparschweine und Schulden sammeln Geld über mehrere Monate. */
+    const isFund = item.kind === 'fund' || item.kind === 'debt';
     const opening = isFund ? fundOpening(snap, item) : 0;
     const withdrawn = isFund ? (withdrawalsByItem(snap, item.monthId).get(item.id) || 0) : 0;
     return { planned: item.plannedMinor, actual, opening, isFund, withdrawn, balance: item.plannedMinor - actual, left: item.plannedMinor - actual, saved: opening + actual - withdrawn };
@@ -1375,16 +1395,25 @@ App.Budget = (() => {
    * Rappen/Cent. Die noch offene Einzahlung dieses Monats ist schon eingerechnet.
    * status: none (kein Ziel), reached, open, due (Zielmonat ist jetzt), late (Datum vorbei).
    */
+  /*
+   * Bei einer Schuld (kind 'debt') ist goal der Schuldbetrag, saved die Rücklage und
+   * paid das schon Bezahlte. Fortschritt = bezahlt + zurückgelegt. status 'paid' heisst
+   * abbezahlt, 'reached' heisst genug zurückgelegt, um den Rest zu bezahlen.
+   */
   function piggy(snap, item, actuals) {
     const f = itemFigures(snap, item, actuals);
+    const isDebt = item.kind === 'debt';
     const saved = f.saved;
-    const projected = saved + Math.max(0, f.balance);
+    const paid = isDebt ? debtPaid(snap, item) : 0;
+    const base = saved + paid;
+    const projected = base + Math.max(0, f.balance);
     const goal = item.goalMinor || 0;
     const goalDate = item.goalDate || '';
-    const res = { saved, goal, goalDate, pct: 0, missing: 0, monthsLeft: null, perMonth: null, status: 'none' };
+    const res = { saved, paid, isDebt, debtLeft: Math.max(0, goal - paid), goal, goalDate, pct: 0, missing: 0, monthsLeft: null, perMonth: null, status: 'none' };
     if (goal <= 0) return res;
-    res.pct = Math.max(0, Math.min(100, Math.floor((saved * 100) / goal)));
-    res.missing = Math.max(0, goal - saved);
+    res.pct = Math.max(0, Math.min(100, Math.floor((base * 100) / goal)));
+    res.missing = Math.max(0, goal - base);
+    if (isDebt && paid >= goal) { res.status = 'paid'; return res; }
     if (res.missing === 0) { res.status = 'reached'; return res; }
     res.status = 'open';
     if (goalDate) {
@@ -1497,10 +1526,16 @@ App.Budget = (() => {
     if (!month) return [];
     const list = groupsOf(snap, month.id).filter((g) => fitsType(g.type, type));
     list.sort((a, b) => (a.type === 'savings') - (b.type === 'savings'));
-    return list.map((g) => ({
-      name: g.type === 'savings' ? (type === 'withdrawal' ? 'Sparschweine' : 'Sparschweine (Einzahlung)') : g.name,
-      items: itemsOfGroup(snap, g.id).map((i) => ({ lineId: i.lineId, name: i.name })),
-    }));
+    /* Der Sparbereich erscheint getrennt als Sparschweine und Schulden. */
+    return list.flatMap((g) => {
+      const items = itemsOfGroup(snap, g.id).map((i) => ({ lineId: i.lineId, name: i.name, kind: i.kind }));
+      if (g.type !== 'savings') return [{ name: g.name, items }];
+      const w = type === 'withdrawal';
+      return [
+        { name: w ? 'Sparschweine' : 'Sparschweine (Einzahlung)', items: items.filter((i) => i.kind !== 'debt') },
+        { name: w ? 'Schulden (bezahlt aus Rücklage)' : 'Schulden (Rücklage)', items: items.filter((i) => i.kind === 'debt') },
+      ].filter((x) => x.items.length);
+    });
   }
 
   /**
@@ -2153,7 +2188,7 @@ App.State = (() => {
       ops.push({ store: 'groups', put: sg });
     }
     const siblings = Budget.itemsOfGroup(s.snap, sg.id);
-    ops.push({ store: 'items', put: { id: uid(), accountId: month.accountId, monthId: month.id, groupId: sg.id, lineId: uid(), sort: nextSort(siblings), plannedMinor: 0, goalMinor: 0, goalDate: '', motivation: '', ...fields, kind: 'fund' } });
+    ops.push({ store: 'items', put: { id: uid(), accountId: month.accountId, monthId: month.id, groupId: sg.id, lineId: uid(), sort: nextSort(siblings), plannedMinor: 0, goalMinor: 0, goalDate: '', motivation: '', ...fields, kind: fields.kind === 'debt' ? 'debt' : 'fund' } });
     return commit(ops);
   }
 
@@ -2164,7 +2199,7 @@ App.State = (() => {
     const next = { ...item, ...patch };
     if (patch.groupId && patch.groupId !== item.groupId) next.sort = nextSort(Budget.itemsOfGroup(s.snap, patch.groupId));
     const ops = [{ store: 'items', put: next }];
-    if (item.kind === 'fund' || next.kind === 'fund') {
+    if (['fund', 'debt'].includes(item.kind) || ['fund', 'debt'].includes(next.kind)) {
       const ymOfItem = (i) => (s.snap.months.find((m) => m.id === i.monthId) || {}).ym || '';
       const from = ymOfItem(item);
       const shared = Object.fromEntries(PIGGY_FIELDS.filter((k) => k in patch).map((k) => [k, patch[k]]));
@@ -2368,7 +2403,7 @@ App.State = (() => {
     if (r.type === 'withdrawal' ? tx.type !== 'expense' : r.type !== tx.type) return null;
     const groups = new Map(Budget.groupsOf(s.snap, tx.monthId).map((g) => [g.id, g.type]));
     const item = Budget.itemsOfMonth(s.snap, tx.monthId).find((i) => i.lineId === r.lineId && Budget.fitsType(groups.get(i.groupId), r.type));
-    return item ? { lineId: r.lineId, type: r.type, name: item.name, transfer: !!r.transfer } : null;
+    return item ? { lineId: r.lineId, type: r.type, name: item.name, kind: item.kind, transfer: !!r.transfer } : null;
   }
 
   function forgetRules() {
@@ -2828,7 +2863,7 @@ App.Backup = (() => {
       if (!g || g.monthId !== i.monthId || g.accountId !== i.accountId) errors.push(`Posten ${i.id}: Gruppe fehlt.`);
       if (!isStr(i.name) || !isStr(i.lineId) || !Number.isInteger(i.sort)) errors.push(`Posten ${i.id}: Felder ungültig.`);
       if (!isMinor(i.plannedMinor) || i.plannedMinor < 0) errors.push(`Posten ${i.id}: Betrag ist keine gültige Ganzzahl.`);
-      if (i.kind !== 'normal' && i.kind !== 'fund') errors.push(`Posten ${i.id}: Art ungültig.`);
+      if (!['normal', 'fund', 'debt'].includes(i.kind)) errors.push(`Posten ${i.id}: Art ungültig.`);
       if (i.goalMinor !== undefined && (!isMinor(i.goalMinor) || i.goalMinor < 0)) errors.push(`Posten ${i.id}: Sparziel ist keine gültige Ganzzahl.`);
       if (i.goalDate !== undefined && i.goalDate !== '' && !Utils.isValidDate(i.goalDate)) errors.push(`Posten ${i.id}: Zieldatum ungültig.`);
       if (i.motivation !== undefined && !isStr(i.motivation)) errors.push(`Posten ${i.id}: Motivation ungültig.`);
@@ -3894,7 +3929,10 @@ App.Views = (() => {
     const over = !income && !fig.isFund && fig.left < 0;
     const pg = fig.isFund ? Budget.piggy(S.snap, item, actuals) : null;
     let sub = null;
-    if (pg) {
+    if (pg && pg.isDebt) {
+      sub = pg.status === 'paid' ? `Abbezahlt: ${fmt(pg.goal)}` : `Schuld ${fmt(pg.debtLeft)}, zurückgelegt ${fmt(pg.saved)}`;
+      if (pg.status !== 'paid' && pg.goalDate) sub += `, bis ${Utils.monthLabel(pg.goalDate.slice(0, 7))}`;
+    } else if (pg) {
       sub = pg.goal > 0 ? `Gespart ${fmt(pg.saved)} von ${fmt(pg.goal)}` : `Gespart ${fmt(pg.saved)}`;
       if (pg.goal > 0 && pg.goalDate) sub += `, bis ${Utils.monthLabel(pg.goalDate.slice(0, 7))}`;
     }
@@ -3902,7 +3940,7 @@ App.Views = (() => {
     const row = h('div', { class: 'row', 'data-id': item.id },
       h('div', { class: 'row-namecell' }, handle,
       h('button', { type: 'button', class: 'row-name', 'data-fk': `n-${item.lineId}`, onclick: () => itemSheet(group, item) },
-        pg
+        pg && !pg.isDebt
           ? h('span', { class: 'row-head' },
             Fun.pig(pg.goal > 0 ? pg.pct : 30, { size: 30, done: pg.status === 'reached', drop: Fun.deposited(item.id, pg.saved) }),
             h('span', { class: 'row-title' }, item.name))
@@ -3919,7 +3957,7 @@ App.Views = (() => {
       /* Tippen auf die Ist-Zelle öffnet eine neue Buchung, mit diesem Posten vorausgewählt. */
       h('button', {
         type: 'button', class: 'cell num cell-tap', 'data-fk': `t-${item.lineId}`,
-        'aria-label': `${fig.isFund ? 'Einzahlung' : income ? 'Einnahme' : 'Ausgabe'} für ${item.name} erfassen, bisher ${fmt(fig.actual)}`,
+        'aria-label': `${item.kind === 'debt' ? 'Rücklage' : fig.isFund ? 'Einzahlung' : income ? 'Einnahme' : 'Ausgabe'} für ${item.name} erfassen, bisher ${fmt(fig.actual)}`,
         onclick: () => txSheet(null, { type: income ? 'income' : 'expense', lineId: item.lineId }),
       }, icon('plus'), h('span', {}, fmt(fig.actual))),
       balCell(fig.balance, () => rebudgetSheet(item.id), item.name));
@@ -3959,12 +3997,30 @@ App.Views = (() => {
   /* ---- Sparschwein: Balken und Hinweistext ---- */
   function goalBar(pg) {
     return h('span', {
-      class: `goal${pg.status === 'reached' ? ' done' : ''}`, role: 'progressbar',
-      'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pg.pct), 'aria-label': `Sparziel zu ${pg.pct} Prozent erreicht`,
+      class: `goal${pg.status === 'reached' || pg.status === 'paid' ? ' done' : ''}`, role: 'progressbar',
+      'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pg.pct), 'aria-label': pg.isDebt ? `Schuld zu ${pg.pct} Prozent bezahlt oder zurückgelegt` : `Sparziel zu ${pg.pct} Prozent erreicht`,
     }, h('i', { style: `width:${pg.pct}%` }), [25, 50, 75].map((x) => h('b', { style: `left:${x}%` })));
   }
 
+  function debtText(pg) {
+    const when = pg.goalDate ? Utils.dateLabel(pg.goalDate) : '';
+    switch (pg.status) {
+      case 'none': return 'Trag den Schuldbetrag ein, um den Fortschritt zu sehen.';
+      case 'paid': return `Abbezahlt. ${lab(pg.goal)} sind beglichen.`;
+      case 'reached': return `Genug zurückgelegt: Du kannst die restlichen ${lab(pg.debtLeft)} bezahlen. Erfasse die Zahlung mit „Schuld bezahlen“.`;
+      case 'late': return `Das Datum ${when} ist vorbei. Es fehlen noch ${lab(pg.missing)} in der Rücklage.`;
+      case 'due': return `Das Datum ${when} liegt in diesem Monat. Es fehlen noch ${lab(pg.missing)} in der Rücklage.`;
+      default:
+        return pg.perMonth !== null
+          ? (pg.perMonth === 0
+            ? `Noch ${lab(pg.missing)} bis ${when}. Mit der geplanten Rücklage dieses Monats reicht es.`
+            : `Noch ${lab(pg.missing)} bis ${when}. Lege dafür ab nächstem Monat ${lab(pg.perMonth)} pro Monat zurück.`)
+          : `Noch ${lab(pg.missing)} zurücklegen oder bezahlen.`;
+    }
+  }
+
   function piggyText(pg) {
+    if (pg.isDebt) return debtText(pg);
     const when = pg.goalDate ? Utils.dateLabel(pg.goalDate) : '';
     switch (pg.status) {
       case 'none': return `Gespart: ${lab(pg.saved)}. Setze ein Sparziel, um den Fortschritt zu sehen.`;
@@ -3983,6 +4039,20 @@ App.Views = (() => {
   /** Übersicht eines Sparschweins: Motivation, Fortschritt, Hinweis */
   function piggyBlock(item, actuals, title) {
     const pg = Budget.piggy(S.snap, item, actuals);
+    if (pg.isDebt) {
+      return h('div', { class: 'piggy debt' },
+        h('div', { class: 'piggy-top' },
+          h('span', { class: 'name piggy-name' }, title ? item.name : 'Fortschritt'),
+          h('span', { class: 'num small' }, `${fmt(pg.paid + pg.saved)} von ${fmt(pg.goal)}, ${pg.pct} %`)),
+        pg.goal > 0 && goalBar(pg),
+        h('dl', { class: 'facts debt-facts' },
+          h('div', {}, h('dt', {}, 'Schuld'), h('dd', { class: 'num' }, fmt(pg.goal))),
+          h('div', {}, h('dt', {}, 'Bezahlt'), h('dd', { class: 'num' }, fmt(pg.paid))),
+          h('div', {}, h('dt', {}, 'Zurückgelegt'), h('dd', { class: 'num' }, fmt(pg.saved))),
+          h('div', {}, h('dt', {}, 'Noch offen'), h('dd', { class: 'num' }, fmt(pg.debtLeft)))),
+        h('p', { class: 'small' }, piggyText(pg)),
+        item.motivation && h('blockquote', { class: 'piggy-why' }, item.motivation));
+    }
     return h('div', { class: 'piggy' },
       h('div', { class: 'piggy-top' },
         h('span', { class: 'name piggy-name' }, Fun.pig(pg.goal > 0 ? pg.pct : 30, { size: 40, done: pg.status === 'reached' }), title ? item.name : 'Fortschritt'),
@@ -4030,7 +4100,7 @@ App.Views = (() => {
   /** Eigener Bereich für Sparschweine, unabhängig von den Gruppen */
   function savingsSection(month, actuals) {
     const sg = Budget.savingsGroup(S.snap, month.id);
-    const items = sg ? Budget.itemsOfGroup(S.snap, sg.id) : [];
+    const items = sg ? Budget.itemsOfGroup(S.snap, sg.id).filter((i) => i.kind !== 'debt') : [];
     const planned = Utils.sum(items, (i) => i.plannedMinor);
     const paid = Utils.sum(items, (i) => actuals.get(i.id) || 0);
     const add = h('button', { type: 'button', class: 'add', 'data-fk': 'a-savings', onclick: () => itemSheet(null, null, { piggy: true, month }) }, icon('plus'), 'Sparschwein');
@@ -4053,6 +4123,37 @@ App.Views = (() => {
         h('div', { class: 'cell num' }, fmt(paid)),
         balCell(planned - paid)),
       h('div', { class: 'group-add' }, add));
+  }
+
+  /**
+   * Schulden: wie Sparschweine, aber mit Schuldbetrag statt Sparziel. Monatlich wird
+   * eine Rücklage geplant, bezahlt wird später aus der Rücklage.
+   */
+  function debtSection(month, actuals) {
+    const sg = Budget.savingsGroup(S.snap, month.id);
+    const items = sg ? Budget.itemsOfGroup(S.snap, sg.id).filter((i) => i.kind === 'debt') : [];
+    const addDebt = () => itemSheet(null, null, { piggy: true, debt: true, month });
+    if (!items.length) {
+      return h('section', { class: 'group savings debts' },
+        h('div', { class: 'group-head' }, h('h2', { class: 'group-title savings-title' }, 'Schulden')),
+        h('p', { class: 'savings-empty soft' }, 'Trag eine Schuld mit Betrag und Datum ein. Du legst jeden Monat etwas zurück, und wenn es reicht, bezahlst du sie aus der Rücklage.'),
+        h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: addDebt }, icon('plus'), 'Schuld eintragen')));
+    }
+    const planned = Utils.sum(items, (i) => i.plannedMinor);
+    const put = Utils.sum(items, (i) => actuals.get(i.id) || 0);
+    return h('section', { class: 'group savings debts' },
+      h('div', { class: 'group-head' },
+        h('h2', { class: 'group-title savings-title' }, 'Schulden'),
+        h('div', { class: 'col-head' }, 'Geplant'),
+        h('div', { class: 'col-head' }, 'Zurückgelegt'),
+        h('div', { class: 'col-head', title: 'Geplant minus Zurückgelegt. Soll am Monatsende 0 sein.' }, 'Balance')),
+      items.map((i) => itemRow(i, sg, actuals)),
+      h('div', { class: 'group-foot', 'aria-label': 'Total Schulden' },
+        h('div', { class: 'foot-label', 'aria-hidden': 'true' }, '–'),
+        h('div', { class: 'cell num' }, fmt(planned)),
+        h('div', { class: 'cell num' }, fmt(put)),
+        balCell(planned - put)),
+      h('div', { class: 'group-add' }, h('button', { type: 'button', class: 'add', 'data-fk': 'a-debts', onclick: addDebt }, icon('plus'), 'Schuld')));
   }
 
   /** Liste der Posten, deren Balance noch nicht 0 ist */
@@ -4101,6 +4202,7 @@ App.Views = (() => {
           groups.map((g) => groupBlock(g, actuals)),
           h('button', { type: 'button', class: 'add', onclick: () => groupSheet(null, month) }, icon('plus'), 'Gruppe'),
           savingsSection(month, actuals),
+          debtSection(month, actuals),
           h('div', { class: 'field month-note' }, h('label', { for: 'month-note' }, 'Notiz zum Monat'), note),
           deleteMonthButton(month)),
         h('aside', { class: 'side' },
@@ -4189,8 +4291,11 @@ App.Views = (() => {
   function itemSheet(group, item, opts = {}) {
     const isNew = !item;
     const piggyMode = !!opts.piggy || (group && group.type === 'savings');
+    /* Schuld: wie ein Sparschwein, mit Schuldbetrag, Datum und Kommentar */
+    const debtMode = piggyMode && (!!opts.debt || (item && item.kind === 'debt'));
     const income = !piggyMode && group.type === 'income';
-    const title = !isNew ? item.name : piggyMode ? 'Sparschwein anlegen' : income ? 'Einnahme hinzufügen' : 'Posten hinzufügen';
+    const what = debtMode ? 'Schuld' : piggyMode ? 'Sparschwein' : 'Posten';
+    const title = !isNew ? item.name : debtMode ? 'Schuld eintragen' : piggyMode ? 'Sparschwein anlegen' : income ? 'Einnahme hinzufügen' : 'Posten hinzufügen';
     sheet(title, (close) => {
       const name = h('input', { class: 'input', id: 'i-name', value: item ? item.name : '', required: true, maxlength: 60 });
       const planned = h('input', { class: 'input num', id: 'i-planned', inputmode: 'decimal', autocomplete: 'off', value: item ? Money.toInput(item.plannedMinor, cur()) : '', placeholder: fmt(0) });
@@ -4202,9 +4307,13 @@ App.Views = (() => {
       /* Felder des Sparschweins */
       const goal = h('input', { class: 'input num', id: 'i-goal', inputmode: 'decimal', autocomplete: 'off', value: item && item.goalMinor ? Money.format(item.goalMinor, cur()) : '', placeholder: fmt(0) });
       const goalDate = h('input', { class: 'input', id: 'i-goal-date', type: 'date', value: (item && item.goalDate) || '' });
-      const motivation = h('textarea', { class: 'input', id: 'i-why', rows: 3, maxlength: 500, value: (item && item.motivation) || '', placeholder: 'Wofür sparst du, und warum ist es dir wichtig?' });
-      const nameLabel = h('label', { for: 'i-name' }, piggyMode ? 'Titel' : 'Name');
-      const goalBox = piggyMode && h('div', { class: 'piggy-goal' },
+      const motivation = h('textarea', { class: 'input', id: 'i-why', rows: 3, maxlength: 500, value: (item && item.motivation) || '', placeholder: debtMode ? 'Zum Beispiel bei wem, Abmachungen, Zinsen' : 'Wofür sparst du, und warum ist es dir wichtig?' });
+      const nameLabel = h('label', { for: 'i-name' }, debtMode ? 'Bezeichnung' : piggyMode ? 'Titel' : 'Name');
+      if (debtMode) name.placeholder = 'z. B. Darlehen Eltern';
+      const goalBox = debtMode ? h('div', { class: 'piggy-goal' },
+        h('div', { class: 'field' }, h('label', { for: 'i-goal' }, `Schuldbetrag in ${cur()}`), goal),
+        h('div', { class: 'field' }, h('label', { for: 'i-goal-date' }, 'Abbezahlt bis'), goalDate),
+        h('div', { class: 'field' }, h('label', { for: 'i-why' }, 'Kommentar'), motivation)) : piggyMode && h('div', { class: 'piggy-goal' },
         h('div', { class: 'field' }, h('label', { for: 'i-goal' }, `Sparziel in ${cur()}`), goal),
         h('div', { class: 'field' }, h('label', { for: 'i-goal-date' }, 'Gespart bis'), goalDate),
         h('div', { class: 'field' }, h('label', { for: 'i-why' }, 'Meine Motivation'), motivation,
@@ -4214,24 +4323,29 @@ App.Views = (() => {
         const actuals = Budget.actualsByItem(S.snap, item.monthId);
         const f = Budget.itemFigures(S.snap, item, actuals);
         const row = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
-        facts = h('dl', { class: 'facts' },
-          row(piggyMode ? 'Eingezahlt diesen Monat' : income ? 'Erhalten' : 'Ausgegeben', fmt(f.actual)),
-          row('Balance', fmt(f.balance)),
-          piggyMode && f.withdrawn > 0 && row('Entnommen diesen Monat', fmt(f.withdrawn)),
-          piggyMode && row('Aus Vormonaten', fmt(f.opening)),
-          piggyMode && row('Im Sparschwein', fmt(f.saved)));
+        facts = debtMode
+          ? h('dl', { class: 'facts' },
+            row('Zurückgelegt diesen Monat', fmt(f.actual)),
+            row('Balance', fmt(f.balance)),
+            f.withdrawn > 0 && row('Bezahlt diesen Monat', fmt(f.withdrawn)))
+          : h('dl', { class: 'facts' },
+            row(piggyMode ? 'Eingezahlt diesen Monat' : income ? 'Erhalten' : 'Ausgegeben', fmt(f.actual)),
+            row('Balance', fmt(f.balance)),
+            piggyMode && f.withdrawn > 0 && row('Entnommen diesen Monat', fmt(f.withdrawn)),
+            piggyMode && row('Aus Vormonaten', fmt(f.opening)),
+            piggyMode && row('Im Sparschwein', fmt(f.saved)));
         if (piggyMode) {
           piggyNow = h('div', { class: 'form' }, piggyBlock(item, actuals, false),
-            h('button', { type: 'button', class: 'btn', onclick: () => { close(); txSheet(null, { type: 'withdrawal', lineId: item.lineId }); } }, 'Geld entnehmen'));
+            h('button', { type: 'button', class: 'btn', onclick: () => { close(); txSheet(null, { type: 'withdrawal', lineId: item.lineId }); } }, debtMode ? 'Schuld bezahlen' : 'Geld entnehmen'));
         }
         const txs = S.snap.transactions.filter((t) => t.splits.some((s) => s.itemId === item.id)).sort((a, b) => b.date.localeCompare(a.date));
         if (txs.length) {
-          linked = h('div', {}, h('h3', {}, piggyMode ? 'Einzahlungen und Entnahmen' : 'Buchungen'), txs.map((t) => {
+          linked = h('div', {}, h('h3', {}, debtMode ? 'Rücklagen und Zahlungen' : piggyMode ? 'Einzahlungen und Entnahmen' : 'Buchungen'), txs.map((t) => {
             const amt = fmt(t.splits.find((s) => s.itemId === item.id).amountMinor);
             const part = piggyMode ? (t.type === 'withdrawal' ? `−${amt}` : `+${amt}`) : amt;
             return h('button', { type: 'button', class: 'tx', onclick: () => { close(); txSheet(t); } },
               h('span', { class: 'tx-main' }, h('span', { class: 'tx-title' }, t.merchant || 'Ohne Bezeichnung'),
-                h('span', { class: 'tx-sub' }, `${piggyMode ? (t.type === 'withdrawal' ? 'Entnahme, ' : 'Einzahlung, ') : ''}${Utils.dayLabel(t.date)}`)),
+                h('span', { class: 'tx-sub' }, `${debtMode ? (t.type === 'withdrawal' ? 'Bezahlt, ' : 'Rücklage, ') : piggyMode ? (t.type === 'withdrawal' ? 'Entnahme, ' : 'Einzahlung, ') : ''}${Utils.dayLabel(t.date)}`)),
               h('span', { class: 'num' }, part));
           }));
         }
@@ -4242,15 +4356,16 @@ App.Views = (() => {
         onsubmit: async (e) => {
           e.preventDefault();
           const v = name.value.trim();
-          if (!v) { err.textContent = piggyMode ? 'Gib dem Sparschwein einen Titel.' : 'Gib dem Posten einen Namen.'; name.focus(); return; }
+          if (!v) { err.textContent = debtMode ? 'Gib der Schuld eine Bezeichnung.' : piggyMode ? 'Gib dem Sparschwein einen Titel.' : 'Gib dem Posten einen Namen.'; name.focus(); return; }
           const text = planned.value.trim();
           const minor = text === '' ? 0 : Money.parse(text, cur());
           if (minor === null) { err.textContent = `Betrag nicht erkannt. Beispiel: ${fmt(123450)}`; planned.focus(); return; }
-          const fields = { name: v, plannedMinor: minor, kind: piggyMode ? 'fund' : 'normal' };
+          const fields = { name: v, plannedMinor: minor, kind: debtMode ? 'debt' : piggyMode ? 'fund' : 'normal' };
           if (piggyMode) {
             const gt = goal.value.trim();
             const g = gt === '' ? 0 : Money.parse(gt, cur());
-            if (g === null) { err.textContent = `Sparziel nicht erkannt. Beispiel: ${fmt(500000)}`; goal.focus(); return; }
+            if (g === null) { err.textContent = `${debtMode ? 'Schuldbetrag' : 'Sparziel'} nicht erkannt. Beispiel: ${fmt(500000)}`; goal.focus(); return; }
+            if (debtMode && g <= 0) { err.textContent = 'Gib den Schuldbetrag ein.'; goal.focus(); return; }
             if (goalDate.value && !Utils.isValidDate(goalDate.value)) { err.textContent = 'Wähle ein gültiges Datum.'; goalDate.focus(); return; }
             Object.assign(fields, { goalMinor: g, goalDate: goalDate.value || '', motivation: motivation.value.trim() });
           }
@@ -4263,12 +4378,14 @@ App.Views = (() => {
       piggyNow,
       facts,
       h('div', { class: 'field' }, nameLabel, name),
-      h('div', { class: 'field' }, h('label', { for: 'i-planned' }, piggyMode ? `Einzahlung geplant in ${Utils.monthName(S.ym)}, ${cur()}` : `Geplant in ${cur()}`), planned,
-        piggyMode && h('p', { class: 'small soft' }, 'Eingezahlt ist, was du als Buchung auf dieses Sparschwein erfasst. Der gesparte Betrag wird in den nächsten Monat mitgenommen.')),
+      h('div', { class: 'field' }, h('label', { for: 'i-planned' }, debtMode ? `Rücklage geplant in ${Utils.monthName(S.ym)}, ${cur()}` : piggyMode ? `Einzahlung geplant in ${Utils.monthName(S.ym)}, ${cur()}` : `Geplant in ${cur()}`), planned,
+        debtMode
+          ? h('p', { class: 'small soft' }, 'Was du jeden Monat zurücklegst, bleibt stehen und wird in den nächsten Monat mitgenommen. Die Zahlung an den Gläubiger erfasst du mit „Schuld bezahlen“.')
+          : piggyMode && h('p', { class: 'small soft' }, 'Eingezahlt ist, was du als Buchung auf dieses Sparschwein erfasst. Der gesparte Betrag wird in den nächsten Monat mitgenommen.')),
       goalBox,
       groupSel && h('div', { class: 'field' }, h('label', { for: 'i-group' }, 'Gruppe'), groupSel),
       err,
-      h('button', { class: 'btn btn-primary btn-wide' }, isNew ? (piggyMode ? 'Sparschwein anlegen' : 'Hinzufügen') : 'Änderungen speichern'),
+      h('button', { class: 'btn btn-primary btn-wide' }, isNew ? (debtMode ? 'Schuld eintragen' : piggyMode ? 'Sparschwein anlegen' : 'Hinzufügen') : 'Änderungen speichern'),
       !isNew && h('div', { class: 'btn-row' },
         h('button', { type: 'button', class: 'btn', onclick: () => guard(State.moveItem(item, -1)).then(close) }, icon('up'), 'Nach oben'),
         h('button', { type: 'button', class: 'btn', onclick: () => guard(State.moveItem(item, 1)).then(close) }, icon('down'), 'Nach unten')),
@@ -4277,14 +4394,13 @@ App.Views = (() => {
         type: 'button', class: 'btn btn-danger',
         onclick: async () => {
           const n = State.txUsing([item.id]).length;
-          const what = piggyMode ? 'Sparschwein' : 'Posten';
           const ok = await confirm({
             title: `${what} löschen?`, danger: true, action: `${what} löschen`,
             text: `„${item.name}“ wird aus ${Utils.monthLabel(S.ym)} entfernt.${n ? ` ${n} Buchungen stehen danach ohne Posten da.` : ''}`,
           });
           if (ok) { await guard(State.deleteItem(item)); close(); }
         },
-      }, `${piggyMode ? 'Sparschwein' : 'Posten'} löschen`));
+      }, `${what} löschen`));
     });
   }
 
@@ -4343,9 +4459,10 @@ App.Views = (() => {
         if (!isWithdrawal() || !st.rows[0].lineId) return;
         const have = piggyAvailable(st.rows[0].lineId);
         if (have === null) return;
+        const debt = S.snap.items.some((i) => i.lineId === st.rows[0].lineId && i.kind === 'debt');
         const a = amountMinor();
-        if (a && a > have) { avail.textContent = `Im Sparschwein sind nur ${lab(have)}. Danach steht es im Minus.`; avail.className = 'small neg'; }
-        else avail.textContent = `Im Sparschwein: ${lab(have)}`;
+        if (a && a > have) { avail.textContent = debt ? `Zurückgelegt sind nur ${lab(have)}. Danach steht die Rücklage im Minus.` : `Im Sparschwein sind nur ${lab(have)}. Danach steht es im Minus.`; avail.className = 'small neg'; }
+        else avail.textContent = debt ? `Zurückgelegt: ${lab(have)}` : `Im Sparschwein: ${lab(have)}`;
       }
 
       function select(row, label) {
@@ -4353,7 +4470,7 @@ App.Views = (() => {
         return h('select', {
           class: 'input', 'aria-label': label, value: row.lineId,
           onchange: (e) => { row.lineId = e.target.value; updateAvail(); },
-        }, h('option', { value: '' }, isWithdrawal() ? 'Sparschwein wählen' : 'Noch nicht zuordnen'),
+        }, h('option', { value: '' }, isWithdrawal() ? 'Sparschwein oder Schuld wählen' : 'Noch nicht zuordnen'),
         groups.map((g) => h('optgroup', { label: g.name }, g.items.map((i) => h('option', { value: i.lineId }, i.name)))));
       }
 
@@ -4529,7 +4646,8 @@ App.Views = (() => {
       h('h3', {}, Utils.dayLabel(date)),
       list.map((t) => {
         const names = t.splits.map((s) => (itemsById.get(s.itemId) || {}).name).filter(Boolean);
-        const where = t.type === 'withdrawal' ? `Aus Sparschwein ${names.join(', ')}` : names.join(', ');
+        const isDebtPay = t.type === 'withdrawal' && t.splits.some((x) => (itemsById.get(x.itemId) || {}).kind === 'debt');
+        const where = t.type === 'withdrawal' ? `${isDebtPay ? 'Schuld bezahlt' : 'Aus Sparschwein'} ${names.join(', ')}` : names.join(', ');
         const sub = [t.transfer ? `Umbuchung${where ? ` · ${where}` : ''}` : where, t.note].filter(Boolean).join(': ');
         const main = h('span', { class: 'tx-main' },
           h('span', { class: 'tx-title' }, t.merchant || 'Ohne Bezeichnung'),
@@ -4621,6 +4739,7 @@ App.Views = (() => {
       h('span', { class: 'num' }, fmt(v)));
 
     const funds = Budget.groupsOf(S.snap, month.id).flatMap((g) => Budget.itemsOfGroup(S.snap, g.id)).filter((i) => i.kind === 'fund');
+    const debts = Budget.groupsOf(S.snap, month.id).flatMap((g) => Budget.itemsOfGroup(S.snap, g.id)).filter((i) => i.kind === 'debt');
 
     return [
       monthNav(),
@@ -4634,6 +4753,8 @@ App.Views = (() => {
         stat('Differenz', fmt(net), net < 0 ? ' neg' : '')),
       funds.length > 0 && h('section', { class: 'section' }, h('h2', {}, 'Sparschweine'),
         funds.map((f) => piggyBlock(f, actuals, true))),
+      debts.length > 0 && h('section', { class: 'section' }, h('h2', {}, 'Schulden'),
+        debts.map((f) => piggyBlock(f, actuals, true))),
       h('section', { class: 'section' }, h('h2', {}, 'Ausgaben je Gruppe'),
         h('p', { class: 'lead soft' }, 'Der Balken zeigt das Ausgegebene, der Strich das Geplante.'),
         groupRows.length ? groupRows : h('p', { class: 'soft' }, 'Noch keine Ausgaben-Gruppen.')),
@@ -5196,7 +5317,7 @@ App.Views = (() => {
     const sel = rest > 0 && h('select', { class: 'input', 'aria-label': 'Wohin mit dem Rest', value: ui.piggy,
       onchange: (e) => { ui.piggy = e.target.value; } },
     h('option', { value: 'carry' }, `In den ${nextName} übertragen`),
-    funds.map((f) => h('option', { value: f.id }, `Ins Sparschwein ${f.name}`)), h('option', { value: '' }, 'Rest bleibt offen'));
+    funds.map((f) => h('option', { value: f.id }, f.kind === 'debt' ? `In die Rücklage für ${f.name}` : `Ins Sparschwein ${f.name}`)), h('option', { value: '' }, 'Rest bleibt offen'));
     return h('section', { class: 'proposal' },
       h('h3', {}, 'Vorschlag zum Ausgleichen'),
       h('p', { class: 'small soft' }, 'Jeder Posten bekommt als Geplant, was tatsächlich gebucht ist. So steht jede Balance auf 0.'),
@@ -5262,7 +5383,7 @@ App.Views = (() => {
         step(s3, 3, 'Einnahmen minus Budget ergibt 0',
           chk.remaining > 0
             ? (s2
-              ? [h('p', { class: 'small' }, `Es sind ${lab(chk.remaining)} übrig. Übertrage den Rest in den ${Utils.monthName(Utils.addMonths(month.ym, 1))} oder lege ihn in ein Sparschwein:`),
+              ? [h('p', { class: 'small' }, `Es sind ${lab(chk.remaining)} übrig. Übertrage den Rest in den ${Utils.monthName(Utils.addMonths(month.ym, 1))}, lege ihn in ein Sparschwein oder in eine Schuld-Rücklage:`),
                 h('div', { class: 'chips' },
                   h('button', { type: 'button', class: 'chip chip-sug', onclick: () => guard(State.setCarryOut(month, (month.carryOutMinor || 0) + chk.remaining)).then(() => Fun.vibrate(15)) }, `In den ${Utils.monthName(Utils.addMonths(month.ym, 1))} übertragen`),
                   piggies.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => guard(State.restToPiggy(month, p, chk.remaining)).then(() => Fun.vibrate(15)) }, p.name)))]
@@ -5319,7 +5440,8 @@ App.Views = (() => {
       const pick = (lineId, type) => guard(State.assign(tx, lineId, type, type === 'withdrawal' ? false : ui.transferFor(tx))).then(() => Fun.vibrate(12));
       const chip = (lineId, name, type, extra) => h('button', { type: 'button', class: `chip${extra || ''}`, onclick: () => pick(lineId, type) }, name);
       const groups = Budget.pickerGroups(S.snap, ym, tx.type);
-      const piggies = tx.type === 'expense' ? Budget.pickerGroups(S.snap, ym, 'withdrawal').flatMap((g) => g.items) : [];
+      const outOf = tx.type === 'expense' ? Budget.pickerGroups(S.snap, ym, 'withdrawal').flatMap((g) => g.items) : [];
+      const piggies = outOf.filter((i) => i.kind !== 'debt'), debts = outOf.filter((i) => i.kind === 'debt');
 
       return h('div', { class: 'form' },
         h('div', { class: 'inbox-top' },
@@ -5343,11 +5465,13 @@ App.Views = (() => {
               !(hint && !on) && h('span', { class: 'small soft' }, 'Zählt im Budget über den Posten, aber nicht bei Erhalten und Ausgegeben.')));
         })(),
         sug && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Vorschlag'),
-          h('div', { class: 'chips' }, chip(sug.lineId, sug.type === 'withdrawal' ? `Aus Sparschwein ${sug.name}` : sug.name, sug.type, ' chip-sug'))),
+          h('div', { class: 'chips' }, chip(sug.lineId, sug.type === 'withdrawal' ? (sug.kind === 'debt' ? `Schuld bezahlt: ${sug.name}` : `Aus Sparschwein ${sug.name}`) : sug.name, sug.type, ' chip-sug'))),
         groups.map((g) => h('div', { class: 'field' }, h('span', { class: 'label' }, g.name),
           h('div', { class: 'chips' }, g.items.map((i) => chip(i.lineId, i.name, tx.type))))),
         piggies.length > 0 && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aus Sparschwein bezahlt'),
           h('div', { class: 'chips' }, piggies.map((i) => chip(i.lineId, i.name, 'withdrawal', ' chip-out')))),
+        debts.length > 0 && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Schuld bezahlt (aus Rücklage)'),
+          h('div', { class: 'chips' }, debts.map((i) => chip(i.lineId, i.name, 'withdrawal', ' chip-out')))),
         newItemForm(tx, ui),
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn', onclick: () => { skipped.add(tx.id); ui.draft = null; ui.renaming = null; State.notify(); } }, 'Später'),
