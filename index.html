@@ -16,7 +16,7 @@
   'self' bei Bildern, Manifest und Worker erlaubt nur Dateien aus dem eigenen Ordner
   (Symbole, manifest.webmanifest, sw.js auf GitHub Pages).
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CY6NrwLvHzaoJKFFsbTtxrm8QkXr034e+zUpAKUMc48='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-InWRX/+wudk7dof5QzWhkrQZ2cvh3kExD/cKt6KtCcU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Nullpunkt: Zero-Based-Budget, das nur auf diesem Gerät gespeichert wird.">
 <title>Nullpunkt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316325A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E8F0E9' stroke-width='4' stroke-dasharray='46 11' stroke-linecap='round' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='24' cy='9' r='3' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -606,6 +606,9 @@ dialog::backdrop { background: var(--backdrop); }
 .debt-facts > div { display: flex; justify-content: space-between; gap: var(--s2); }
 .debt-facts dt { color: var(--ink-soft); }
 .debt-facts dd { margin: 0; }
+.orig-toggle { gap: .375rem; }
+.orig-toggle.on { color: var(--moss); border-color: var(--moss); }
+.orig-text { overflow-wrap: anywhere; }
 .link-btn { background: none; border: 0; padding: 0 0 0 .5rem; color: var(--ink-soft); text-decoration: underline; font: inherit; font-size: .8125rem; cursor: pointer; }
 .carry-note { padding: var(--s2) var(--s3); border-radius: 12px; background: var(--open-bg); }
 .new-item { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px dashed var(--rule); border-radius: 12px; }
@@ -709,6 +712,7 @@ App.Config = (() => {
    * oben einen Eintrag ergänzen und VERSION in sw.js auf dieselbe Nummer setzen.
    */
   const CHANGELOG = [
+    { v: '1.0.23', date: '2026-12-03', notes: ['Schalter „Original“ in Buchungen und Posteingang: zeigt den Originaltitel der Bank statt des bereinigten Namens.', 'Importe speichern den Originaltext (Nummern maskiert). Bei älteren Buchungen wird er ergänzt, wenn du dieselbe Bankdatei nochmals importierst.'] },
     { v: '1.0.22', date: '2026-12-02', notes: ['Neuer Bereich „Schulden“ unter den Sparschweinen: Schuldbetrag, „Abbezahlt bis“ und Kommentar eintragen, monatlich zurücklegen und aus der Rücklage bezahlen.'] },
     { v: '1.0.21', date: '2026-11-29', notes: ['Die Summenzeile unter jeder Gruppe ist dezent abgesetzt und links mit einem Strich markiert. „+ Posten“ steht darunter.'] },
     { v: '1.0.19', date: '2026-11-28', notes: ['Was am Monatsende übrig ist, lässt sich beim Abschluss in den nächsten Monat übertragen und dort verplanen. Das ist jetzt die Standardwahl.', 'Im ersten Monat eines Kontos lässt sich ein Startguthaben eintragen (Kontostand am Monatsanfang).', 'Ein neuer Monat mit Übertrag startet mit geplanten Einnahmen bei 0, damit der Lohn nicht doppelt verplant ist.'] },
@@ -1939,7 +1943,8 @@ App.Importer = (() => {
       const nice = (x) => prettyCase(tidy(sanitize(x)));
       const useMain = main && merchantKey(tidy(sanitize(main)));
       const text = (useMain ? nice(main) : nice(rawText)) || 'Ohne Text';
-      items.push({ date, amountMinor: amt, text, note: useMain && extra ? purpose(extra, text) : '', rawText, transferHint: OWN.test(rawText) });
+      /* bankText: Originaltext der Bank, Nummern maskiert. Zum Anzeigen per Schalter „Original“. */
+      items.push({ date, amountMinor: amt, text, note: useMain && extra ? purpose(extra, text) : '', rawText, bankText: sanitize(rawText).slice(0, 200), transferHint: OWN.test(rawText) });
     });
     return { items, skipped, pending };
   }
@@ -2292,6 +2297,7 @@ App.State = (() => {
     /* Herkunft bleibt beim Bearbeiten erhalten: Bank-Import und wiederkehrende Vorlage. */
     if (prev && prev.importKey) tx.importKey = prev.importKey;
     if (prev && prev.importKey) tx.srcKey = srcKeyOf(prev);
+    if (prev && prev.bankText) tx.bankText = prev.bankText;
     let renamedOthers = 0;
     if (prev && prev.importKey && form.merchant && form.merchant !== prev.merchant) {
       const r = renameOps(accountId, prev, form.merchant);
@@ -2604,19 +2610,26 @@ App.State = (() => {
    */
   async function planImport(rows) {
     const first = [...s.snap.months].sort((a, b) => a.ym.localeCompare(b.ym))[0];
-    const existing = new Set(s.snap.transactions.map((t) => t.importKey).filter(Boolean));
+    const byKey = new Map(s.snap.transactions.filter((t) => t.importKey).map((t) => [t.importKey, t]));
     const seen = new Map();
     const fresh = [];
+    /* Schon vorhandene Buchungen ohne Originaltext bekommen ihn beim erneuten Import nachgetragen. */
+    const backfill = [];
     let dup = 0, tooOld = 0;
     for (const r of rows) {
       const base = `${r.date}|${r.amountMinor}|${(r.rawText || r.text).toLowerCase().replace(/\s+/g, ' ')}`;
       const n = (seen.get(base) || 0) + 1;
       seen.set(base, n);
-      /* Nur die Prüfsumme wird gespeichert, nie der Originaltext der Bank. */
+      /* Als Schlüssel wird nur die Prüfsumme gespeichert. Der Originaltext liegt maskiert in bankText. */
       const key = await Crypto.sha256Hex(`${base}#${n}`);
-      if (existing.has(key)) { dup++; continue; }
+      if (byKey.has(key)) {
+        dup++;
+        const t = byKey.get(key);
+        if (!t.bankText && r.bankText) backfill.push({ id: t.id, bankText: r.bankText });
+        continue;
+      }
       if (first && ymOf(r.date) < first.ym) { tooOld++; continue; }
-      fresh.push({ date: r.date, text: nameFor(s.snap.account.id, r.text), note: r.note || '', transferHint: !!r.transferHint, srcKey: Importer.merchantKey(r.text), amountMinor: r.amountMinor, key, twin: n > 1,
+      fresh.push({ date: r.date, text: nameFor(s.snap.account.id, r.text), bankText: r.bankText || '', note: r.note || '', transferHint: !!r.transferHint, srcKey: Importer.merchantKey(r.text), amountMinor: r.amountMinor, key, twin: n > 1,
         type: r.amountMinor > 0 ? 'income' : 'expense', amt: Math.abs(r.amountMinor) });
     }
     /* Jede vorhandene Buchung darf nur einer Zeile zugeordnet werden. */
@@ -2629,7 +2642,7 @@ App.State = (() => {
       const match = findDuplicates({ date: r.date, type: r.type, amountMinor: r.amt, merchant: r.text }, pool)[0];
       if (match) { claimed.add(match.id); r.dupOf = match.id; }
     }
-    return { fresh, dup, tooOld, suspects: fresh.filter((r) => r.dupOf || r.twin) };
+    return { fresh, dup, tooOld, backfill, suspects: fresh.filter((r) => r.dupOf || r.twin) };
   }
 
   /**
@@ -2646,12 +2659,16 @@ App.State = (() => {
     const ops = [];
     let merged = 0, skipped = 0, linked = 0;
     const todo = [];
+    (plan.backfill || []).forEach((b) => {
+      const t = s.snap.transactions.find((x) => x.id === b.id);
+      if (t && !t.bankText) ops.push({ store: 'transactions', put: { ...t, bankText: b.bankText } });
+    });
     for (const r of plan.fresh) {
       const asked = r.dupOf || r.twin;
       if (r.recId || (asked && !keep.has(r.key))) {
         const t = s.snap.transactions.find((x) => x.id === (r.recId || r.dupOf));
         if (t && !t.importKey) {
-          ops.push({ store: 'transactions', put: { ...t, importKey: r.key, ...(r.recId ? { date: r.date } : {}), updatedAt: now } });
+          ops.push({ store: 'transactions', put: { ...t, importKey: r.key, ...(r.bankText ? { bankText: r.bankText } : {}), ...(r.recId ? { date: r.date } : {}), updatedAt: now } });
           if (r.recId) linked++; else merged++;
         } else skipped++;
         continue;
@@ -2672,7 +2689,7 @@ App.State = (() => {
       const month = Budget.monthOf(s.snap, ym);
       const id = uid();
       addedIds.push(id);
-      ops.push({ store: 'transactions', put: { id, accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transferHint ? { transferHint: true } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
+      ops.push({ store: 'transactions', put: { id, accountId: acc, monthId: month.id, date: r.date, type: r.type, merchant: r.text.slice(0, 80), note: (r.note || '').slice(0, 200), ...(r.transferHint ? { transferHint: true } : {}), ...(r.bankText ? { bankText: r.bankText } : {}), amountMinor: r.amt, splits: [], importKey: r.key, ...(r.srcKey ? { srcKey: r.srcKey } : {}), createdAt: now, updatedAt: now } });
       added++;
     }
     ops.push(Repo.settingsOp({ ...s.settings, lastImportAt: { ...(s.settings.lastImportAt || {}), [acc]: now } }));
@@ -2906,6 +2923,7 @@ App.Backup = (() => {
         ...(isStr(r.importKey) ? { importKey: r.importKey } : {}),
         ...(isStr(r.recurringId) ? { recurringId: r.recurringId } : {}),
         ...(isStr(r.srcKey) ? { srcKey: r.srcKey.slice(0, 80) } : {}),
+        ...(isStr(r.bankText) && r.bankText ? { bankText: r.bankText.slice(0, 200) } : {}),
         ...(r.transfer === true && r.type !== 'withdrawal' ? { transfer: true } : {}),
         ...(r.transferHint === true ? { transferHint: true } : {}),
         splits: r.splits.map((s) => pick(s, ['itemId', 'amountMinor'])),
@@ -2961,7 +2979,7 @@ App.Sync = (() => {
   const AAD = 'nullpunkt-sync-v1';
   const STORES = ['accounts', 'months', 'groups', 'items', 'transactions'];
   /* Einstellungen, die zu diesem Gerät gehören und nie übernommen werden */
-  const LOCAL_KEYS = ['activeAccountId', 'theme', 'privacy', 'autoLockMin', 'effects', 'seenVersion', 'lastBackupAt', 'backupSnoozeUntil', 'syncSalt', 'syncOutAt', 'syncInAt'];
+  const LOCAL_KEYS = ['activeAccountId', 'theme', 'privacy', 'autoLockMin', 'effects', 'seenVersion', 'lastBackupAt', 'backupSnoozeUntil', 'syncSalt', 'syncOutAt', 'syncInAt', 'showBankText'];
   let key = null, salt = null, ready = Promise.resolve();
 
   const deviceName = () => (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Handy' : 'Computer');
@@ -3749,6 +3767,18 @@ App.Views = (() => {
     console.error(e && e.name);
     toast('Speichern fehlgeschlagen. Prüfe den freien Speicher des Geräts.', true);
   });
+
+  /* ---- Schalter „Original“: Banktext statt bereinigtem Namen zeigen ---- */
+  const showOriginal = () => !!(S.settings && S.settings.showBankText);
+  const titleOf = (t) => (showOriginal() && t.bankText ? t.bankText : t.merchant) || 'Ohne Bezeichnung';
+  function originalToggle() {
+    const on = showOriginal();
+    return h('button', {
+      type: 'button', class: `btn btn-quiet btn-small orig-toggle${on ? ' on' : ''}`, 'aria-pressed': String(on),
+      title: on ? 'Bereinigte Namen zeigen' : 'Originaltitel der Bank zeigen',
+      onclick: () => guard(State.patchSettings({ showBankText: !on })),
+    }, icon('eye'), 'Original');
+  }
 
   /* ---- Gemeinsam: Rückfrage bei möglichen Doppelten ---- */
   const shortDate = (d) => d.split('-').reverse().join('.');
@@ -4600,6 +4630,7 @@ App.Views = (() => {
       h('div', { class: 'field' }, h('label', { for: 't-amount' }, 'Betrag'), h('div', { class: 'affix' }, amount, h('span', {}, c === 'CHF' ? 'CHF' : '€'))),
       h('div', { class: 'field' }, h('label', { for: 't-date' }, 'Datum'), date),
       h('div', { class: 'field' }, merchantLabel, merchant,
+        tx && tx.bankText && tx.bankText !== tx.merchant && h('span', { class: 'small soft orig-text' }, `Original der Bank: ${tx.bankText}`),
         tx && tx.importKey && h('span', { class: 'small soft' }, 'Ein neuer Name gilt auch für künftige Importe dieses Händlers.')),
       host, hint,
       h('div', { class: 'field' }, h('label', { for: 't-note' }, 'Notiz'), note),
@@ -4624,7 +4655,7 @@ App.Views = (() => {
     const total = txs.length;
     if (S.txFilter === 'open') txs = txs.filter((t) => t.splits.length === 0);
     const q = S.txSearch.trim().toLowerCase();
-    if (q) txs = txs.filter((t) => `${t.merchant} ${t.note}`.toLowerCase().includes(q));
+    if (q) txs = txs.filter((t) => `${t.merchant} ${t.note} ${t.bankText || ''}`.toLowerCase().includes(q));
     if (txs.length === 0) {
       if (total === 0) {
         return h('div', { class: 'empty' }, h('h2', {}, `Keine Buchungen in ${Utils.monthName(S.ym)}`), h('p', {}, 'Erfasse Einnahmen und Ausgaben, sobald sie anfallen.'),
@@ -4650,7 +4681,7 @@ App.Views = (() => {
         const where = t.type === 'withdrawal' ? `${isDebtPay ? 'Schuld bezahlt' : 'Aus Sparschwein'} ${names.join(', ')}` : names.join(', ');
         const sub = [t.transfer ? `Umbuchung${where ? ` · ${where}` : ''}` : where, t.note].filter(Boolean).join(': ');
         const main = h('span', { class: 'tx-main' },
-          h('span', { class: 'tx-title' }, t.merchant || 'Ohne Bezeichnung'),
+          h('span', { class: 'tx-title' }, titleOf(t)),
           t.splits.length === 0
             ? h('span', { class: 'tx-sub' }, h('span', { class: 'mark' }, 'Ohne Posten'), t.note ? ` ${t.note}` : '')
             : h('span', { class: 'tx-sub' }, sub));
@@ -4704,7 +4735,7 @@ App.Views = (() => {
     document.body.classList.toggle('selecting', !!selecting);
     const pickBtn = Budget.monthOf(S.snap, S.ym) && Budget.txOfMonth(S.snap, Budget.monthOf(S.snap, S.ym).id).length > 0 && !selecting
       && h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { S.txSel = { ym: S.ym, ids: new Set() }; State.notify(); } }, 'Auswählen');
-    return [monthNav(), h('div', { class: 'tools' }, search, h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Filter' }, radio('all', 'Alle'), radio('open', 'Ohne Posten')), pickBtn), list];
+    return [monthNav(), h('div', { class: 'tools' }, search, h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Filter' }, radio('all', 'Alle'), radio('open', 'Ohne Posten')), pickBtn, originalToggle()), list];
   }
 
   /* ---- Ansicht Auswertung ---- */
@@ -5444,7 +5475,7 @@ App.Views = (() => {
       const piggies = outOf.filter((i) => i.kind !== 'debt'), debts = outOf.filter((i) => i.kind === 'debt');
 
       return h('div', { class: 'form' },
-        h('div', { class: 'inbox-top' },
+        h('div', { class: 'inbox-top' }, originalToggle(),
           h('span', { class: 'inbox-count' }, h('b', { class: 'num' }, String(all.length)), all.length === 1 ? ' Zahlung ohne Posten' : ' Zahlungen ohne Posten'),
           withSug.length > 1 && h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => guard(State.assignMany(withSug)).then(() => { Fun.vibrate([12, 30, 12]); toast(`${withSug.length} Vorschläge übernommen`); }) }, `Alle ${withSug.length} Vorschläge übernehmen`)),
         swipeable(h('article', { class: `inbox-card${enter ? ' enter' : ''}` },
@@ -5539,7 +5570,7 @@ App.Views = (() => {
   function renameBlock(tx, ui) {
     if (ui.renaming !== tx.id) {
       return h('div', { class: 'inbox-name' },
-        h('div', { class: 'inbox-merchant' }, tx.merchant || 'Ohne Bezeichnung'),
+        h('div', { class: 'inbox-merchant' }, titleOf(tx)),
         h('button', { type: 'button', class: 'btn btn-quiet btn-small', onclick: () => {
           ui.renaming = tx.id;
           State.notify();
